@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { describe, it } from 'node:test'
+import type { AssistedCommitMeasure } from '../../src/lib/assisted-commit/record-metric'
 import {
-  AssistedCommitMeasure,
   AssistedCommitErrorStage,
   createAssistedCommitMetrics,
 } from '../../src/lib/assisted-commit/metrics'
