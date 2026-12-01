@@ -97,7 +97,7 @@ import {
 } from '../../lib/managed-commit-identity'
 
 interface IPreferencesProps {
-  readonly commitIdentitySettings: ICommitIdentitySettings
+  readonly commitIdentitySettings?: ICommitIdentitySettings
   readonly dispatcher: Dispatcher
   readonly accounts: ReadonlyArray<Account>
   readonly repository: Repository | null
@@ -269,9 +269,9 @@ export class Preferences extends React.Component<
     super(props)
 
     this.state = {
-      commitIdentityMode: props.commitIdentitySettings.mode,
+      commitIdentityMode: props.commitIdentitySettings?.mode ?? 'git',
       manageExternalApplications:
-        props.commitIdentitySettings.manageExternalApplications ?? false,
+        props.commitIdentitySettings?.manageExternalApplications ?? false,
       commitIdentityEdits: [],
       selectedIndex: this.props.initialSelectedTab || PreferencesTab.Accounts,
       committerName: '',
@@ -756,6 +756,9 @@ export class Preferences extends React.Component<
           <>
             {error}
             <Git
+              supportsManagedCommitIdentities={
+                this.props.commitIdentitySettings !== undefined
+              }
               commitIdentityMode={this.state.commitIdentityMode}
               manageExternalApplications={this.state.manageExternalApplications}
               onManageExternalApplicationsChanged={
@@ -1294,18 +1297,21 @@ export class Preferences extends React.Component<
   }
 
   private getManagedIdentities() {
-    return this.props.commitIdentitySettings.identities.map(identity => {
-      const edit = this.state.commitIdentityEdits.find(e =>
-        isSameAccount(e, identity)
-      )
-      // Mirror how saving turns staged edits into overrides.
-      return {
-        ...identity,
-        ...edit,
-        nameOverridden: identity.nameOverridden || edit?.name !== undefined,
-        emailOverridden: identity.emailOverridden || edit?.email !== undefined,
+    return (this.props.commitIdentitySettings?.identities ?? []).map(
+      identity => {
+        const edit = this.state.commitIdentityEdits.find(e =>
+          isSameAccount(e, identity)
+        )
+        // Mirror how saving turns staged edits into overrides.
+        return {
+          ...identity,
+          ...edit,
+          nameOverridden: identity.nameOverridden || edit?.name !== undefined,
+          emailOverridden:
+            identity.emailOverridden || edit?.email !== undefined,
+        }
       }
-    })
+    )
   }
 
   private onManagedIdentityChanged = (edit: ICommitIdentityEdit) => {
@@ -1361,13 +1367,15 @@ export class Preferences extends React.Component<
         shouldRefreshAuthor = true
       }
 
-      await dispatcher.updateCommitIdentitySettings(
-        this.state.commitIdentityMode,
-        this.state.commitIdentityMode === 'desktop'
-          ? this.state.commitIdentityEdits
-          : [],
-        this.state.manageExternalApplications
-      )
+      if (this.props.commitIdentitySettings !== undefined) {
+        await dispatcher.updateCommitIdentitySettings(
+          this.state.commitIdentityMode,
+          this.state.commitIdentityMode === 'desktop'
+            ? this.state.commitIdentityEdits
+            : [],
+          this.state.manageExternalApplications
+        )
+      }
 
       if (this.props.repository !== null && shouldRefreshAuthor) {
         dispatcher.refreshAuthor(this.props.repository)

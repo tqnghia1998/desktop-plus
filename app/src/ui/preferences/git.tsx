@@ -35,6 +35,7 @@ import {
 } from '../../lib/hooks/config'
 
 interface IGitProps {
+  readonly supportsManagedCommitIdentities?: boolean
   readonly commitIdentityMode: CommitIdentityMode
   readonly manageExternalApplications: boolean
   readonly onManageExternalApplicationsChanged: (enabled: boolean) => void
@@ -230,15 +231,17 @@ export class Git extends React.Component<IGitProps, IGitState> {
     return (
       <>
         <h2 id="commit-identity-management">Commit name and email</h2>
-        <RadioGroup<CommitIdentityMode>
-          ariaLabelledBy="commit-identity-management"
-          className="commit-identity-mode"
-          selectedKey={this.props.commitIdentityMode}
-          radioButtonKeys={['git', 'desktop']}
-          onSelectionChanged={this.props.onCommitIdentityModeChanged}
-          renderRadioButtonLabelContents={this.renderIdentityModeLabel}
-          renderRadioButtonDescription={this.renderIdentityModeDescription}
-        />
+        {this.props.supportsManagedCommitIdentities !== false && (
+          <RadioGroup<CommitIdentityMode>
+            ariaLabelledBy="commit-identity-management"
+            className="commit-identity-mode"
+            selectedKey={this.props.commitIdentityMode}
+            radioButtonKeys={['git', 'desktop']}
+            onSelectionChanged={this.props.onCommitIdentityModeChanged}
+            renderRadioButtonLabelContents={this.renderIdentityModeLabel}
+            renderRadioButtonDescription={this.renderIdentityModeDescription}
+          />
+        )}
         {this.props.commitIdentityMode === 'desktop'
           ? this.renderManagedIdentities()
           : this.renderGitIdentity()}
