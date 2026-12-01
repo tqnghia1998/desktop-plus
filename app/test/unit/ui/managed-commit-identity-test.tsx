@@ -137,6 +137,16 @@ describe('managed authorship preferences', () => {
     assert.ok(remembered instanceof HTMLInputElement && remembered.checked)
   })
 
+  it('keeps global Git identity editable when account identities are unavailable', () => {
+    render(<Git {...props()} supportsManagedCommitIdentities={false} />)
+    assert.equal(screen.queryByRole('radio'), null)
+    assert.ok(screen.getByText('Git name'))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit global Git identity' })
+    )
+    assert.ok(screen.getByDisplayValue('git@example.com'))
+  })
+
   it('edits Git configuration inline and shows the updated draft after Done', () => {
     let name = 'Git name'
     let email = 'git@example.com'
