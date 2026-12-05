@@ -259,6 +259,7 @@ export function DesktopCreateRepositoryDialog(props: {
   return (
     <DialogStackContext.Provider value={{ isTopMost: true }}>
       <CreateRepository
+        accounts={[]}
         dispatcher={desktopDispatcher}
         initialPath={props.initialPath}
         isTopMost={true}
