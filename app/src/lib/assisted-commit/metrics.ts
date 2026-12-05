@@ -115,7 +115,6 @@ function errorTypeMeasure(
   return 'copilotAssistedCommitErrorOtherCount'
 }
 
-
 /** One run's count guards and monotonic processing clock survive recovery retries. */
 export function createAssistedCommitMetrics(
   nonEmpty: boolean,
