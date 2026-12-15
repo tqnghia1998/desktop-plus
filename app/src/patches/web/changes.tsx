@@ -718,7 +718,6 @@ function DesktopDiffView(props: {
         isCommitting={isCommitting}
         onChangeImageDiffType={preferences.onImageDiffTypeChanged}
         onDiffOptionsOpened={() => undefined}
-        onOpenBinaryFile={fullPath => void props.dispatcher.openPath(fullPath)}
         onOpenSubmodule={fullPath =>
           void props.dispatcher.selectRepository(fullPath)
         }
@@ -895,7 +894,6 @@ function StashDiffView(props: {
         onHideWhitespaceInDiffChanged={
           preferences.onHideWhitespaceInDiffChanged
         }
-        onOpenBinaryFile={fullPath => void props.dispatcher.openPath(fullPath)}
         onOpenInExternalEditor={path =>
           void props.dispatcher.openIntegration(
             'editor',

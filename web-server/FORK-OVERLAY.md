@@ -119,3 +119,12 @@ commit graph keeps the fork's flex sizing and upstream's container queries.
 Rebased onto Desktop Plus `4a0f521e09` (v3.7.1-beta1). Retained the
 foldout viewport clamp in `ToolbarDropdown` and the toolbar dropdown arrow
 width after upstream removed the `enableResizingToolbarButtons` feature flag.
+
+## Upstream refresh 2026-12-15
+
+Rebased onto Desktop Plus `26b17ebd03` (v4.0.0.0). Removed the dropped
+`onOpenBinaryFile` prop from the browser Changes, Stash, and History diff
+adapters after upstream switched `BinaryFile` to `revealInFileManager`, and
+implemented `revealInFileManager`, `shell.showItemInFolder`,
+`shell.showFolderContents`, and `shell.openPath` in
+`web-server/src/desktop-app-shell-stub.js` against `/api/os/open`.

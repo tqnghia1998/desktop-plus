@@ -487,7 +487,6 @@ function DesktopSelectedCommits(props: {
       localCommitSHAs={props.state.branches?.localCommitSHAs || []}
       onChangeImageDiffType={preferences.onImageDiffTypeChanged}
       onDiffOptionsOpened={() => undefined}
-      onOpenBinaryFile={fullPath => void props.dispatcher.openPath(fullPath)}
       onOpenInExternalEditor={path =>
         void props.dispatcher.openIntegration(
           'editor',
