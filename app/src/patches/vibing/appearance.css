@@ -533,6 +533,29 @@ body.theme-light {
   --pr-timeline-line-color: var(--box-border-contrast-color);
 }
 
+/* Keep full-height selection controls readable over wrapped changes. The
+ * checkmarks carry the accent, while the line numbers keep their text colour. */
+.side-by-side-diff-container.editable .line-number.selectable {
+  --diff-selected-background-color: var(--vibing-blue-wash);
+  --diff-selected-border-color: var(--vibing-blue-line);
+  --diff-selected-text-color: var(--text-color);
+  --diff-hover-background-color: var(--vibing-blue-wash-strong);
+  --diff-hover-border-color: var(--vibing-blue-line);
+  --diff-hover-text-color: var(--text-color);
+}
+
+.side-by-side-diff-container.editable
+  :is(.hunk-handle, .hunk-handle-place-holder) {
+  --diff-selected-border-color: var(--vibing-blue-wash-strong);
+  --diff-hover-background-color: var(--vibing-blue-wash);
+}
+
+.side-by-side-diff-container.editable
+  .row
+  :is(.line-number-check, .hunk-handle.selected) {
+  color: var(--vibing-blue);
+}
+
 /* Upstream hard-codes the GitHub CI status colours for a white page (the
  * pending yellow is 1.5:1 and the success green 2.2:1 on the light canvas).
  * Both themes use the palette hues instead, so the status roles are bound

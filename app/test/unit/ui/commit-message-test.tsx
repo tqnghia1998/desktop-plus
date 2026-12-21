@@ -2244,6 +2244,26 @@ describe('CommitMessage', () => {
       )
     })
 
+    it('keeps manual co-authors in the options menu without a leading divider', async t => {
+      const { select } = captureOptionsMenu(t)
+      const coAuthorToggles: boolean[] = []
+      renderWithCommitModes({
+        accounts: [],
+        repository: new Repository(process.cwd(), 123, null, false),
+        allowManualCoAuthors: true,
+        onShowCoAuthoredByChanged: shown => coAuthorToggles.push(shown),
+      })
+
+      const gear = screen.getByRole('button', {
+        name: 'Configure commit options',
+      })
+      const actionBar = gear.closest('.action-bar')
+      assert.ok(actionBar)
+      assert.strictEqual(actionBar.querySelector('.separator'), null)
+      select(AddCoAuthorsLabel)
+      await waitFor(() => assert.deepStrictEqual(coAuthorToggles, [true]))
+    })
+
     it('uses joined form styling only while the co-author input is actually rendered', () => {
       const repository = createMountableRepository()
       assert.ok(repository.gitHubRepository)

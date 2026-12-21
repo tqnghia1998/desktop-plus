@@ -1405,9 +1405,12 @@ export class CommitMessage extends React.Component<
 
   private get isCoAuthorInputEnabled() {
     return (
-      this.props.allowManualCoAuthors === true ||
-      this.props.repository.gitHubRepository !== null
+      this.props.allowManualCoAuthors === true || this.showCoAuthorToggleButton
     )
+  }
+
+  private get showCoAuthorToggleButton() {
+    return this.props.repository.gitHubRepository !== null
   }
 
   private get isCoAuthorInputVisible() {
@@ -1628,7 +1631,7 @@ export class CommitMessage extends React.Component<
 
     return (
       <>
-        {this.isCoAuthorInputEnabled && <div className="separator" />}
+        {this.showCoAuthorToggleButton && <div className="separator" />}
         <Button
           className="copilot-button"
           onClick={this.onCopilotButtonClick}
@@ -1668,7 +1671,7 @@ export class CommitMessage extends React.Component<
     return (
       <>
         {!this.isCopilotCommitMode &&
-          (this.isCoAuthorInputEnabled || this.isCopilotButtonEnabled) && (
+          (this.showCoAuthorToggleButton || this.isCopilotButtonEnabled) && (
             <div className="separator" />
           )}
         <Button
@@ -1701,7 +1704,10 @@ export class CommitMessage extends React.Component<
 
     const items: IMenuItem[] = []
 
-    if (this.isCopilotCommitMode) {
+    if (
+      this.isCopilotCommitMode ||
+      (this.props.allowManualCoAuthors && !this.showCoAuthorToggleButton)
+    ) {
       items.push(this.getAddRemoveCoAuthorsMenuItem(), { type: 'separator' })
     }
     if (this.props.onPushAfterCommitChanged !== undefined) {
@@ -1779,7 +1785,7 @@ export class CommitMessage extends React.Component<
   }
 
   private renderCoAuthorToggleButton() {
-    if (this.props.repository.gitHubRepository === null) {
+    if (!this.showCoAuthorToggleButton) {
       return null
     }
 
