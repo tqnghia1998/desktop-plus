@@ -71,6 +71,7 @@ export function DesktopChangesView(props: {
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
   readonly mode: 'sidebar' | 'content'
+  readonly readOnly?: boolean
   readonly availableWidth: number
   readonly onStashActionChanged: (action: WebStashAction | null) => void
   readonly showCommitLengthWarning: boolean
@@ -432,6 +433,7 @@ export function DesktopChangesView(props: {
     return (
       <>
         <ChangesSidebar
+          readOnly={props.readOnly}
           accounts={[]}
           fileTreeView={preferences.fileTreeView}
           showViewModeSwitches={true}
@@ -566,11 +568,16 @@ export function DesktopChangesView(props: {
       stash={props.state.inspectedStash}
     />
   ) : (
-    <DesktopDiffView dispatcher={props.dispatcher} state={props.state} />
+    <DesktopDiffView
+      dispatcher={props.dispatcher}
+      state={props.state}
+      readOnly={props.readOnly}
+    />
   )
 }
 
 function DesktopDiffView(props: {
+  readonly readOnly?: boolean
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
 }) {
@@ -635,6 +642,7 @@ function DesktopDiffView(props: {
   if (!file) {
     return (
       <NoChanges
+        readOnly={props.readOnly}
         appMenu={webSuggestedActionsMenu}
         dispatcher={
           { incrementMetric: () => undefined } as unknown as Dispatcher
@@ -669,6 +677,7 @@ function DesktopDiffView(props: {
   return (
     <>
       <Changes
+        readOnly={props.readOnly}
         askForConfirmationOnDiscardChanges={true}
         diff={diff}
         externalFileContents={externalFileContents}
@@ -722,7 +731,7 @@ function DesktopDiffView(props: {
           void props.dispatcher.selectRepository(fullPath)
         }
         repository={getDesktopRepository(props.state.selectedRepositoryPath)}
-        showDiffCheckMarks={preferences.showDiffCheckMarks}
+        showDiffCheckMarks={!props.readOnly && preferences.showDiffCheckMarks}
         showDiffMinimap={preferences.showDiffMinimap}
         showSideBySideDiff={preferences.showSideBySideDiff}
         wrapDiffLines={preferences.wrapDiffLines}

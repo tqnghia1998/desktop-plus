@@ -4445,26 +4445,53 @@ function changedFileKind(status) {
   return 'Modified'
 }
 
-async function getCommitDetails(repoPath, sha) {
+async function getCommitDetails(repoPath, sha, firstParent = false) {
   const parentResult = await git(['rev-parse', `${sha}^`], repoPath, [0, 128])
   const parent =
     parentResult.exitCode === 0 ? parentResult.stdout.trim() : EMPTY_TREE_SHA
   const raw = await git(
-    [
-      'diff-tree',
-      '--root',
-      '--no-commit-id',
-      '--raw',
-      '-r',
-      '-M',
-      '-C',
-      '-z',
-      sha,
-    ],
+    firstParent
+      ? [
+          'diff',
+          '--no-ext-diff',
+          '--no-textconv',
+          '--raw',
+          '-r',
+          '-M',
+          '-C',
+          '-z',
+          parent,
+          sha,
+          '--',
+        ]
+      : [
+          'diff-tree',
+          '--root',
+          '--no-commit-id',
+          '--raw',
+          '-r',
+          '-M',
+          '-C',
+          '-z',
+          sha,
+        ],
     repoPath
   )
   const files = parseRawChangedFiles(raw.stdout, sha, parent)
-  const stats = await git(['show', '--format=', '--numstat', sha], repoPath)
+  const stats = await git(
+    firstParent
+      ? [
+          'diff',
+          '--no-ext-diff',
+          '--no-textconv',
+          '--numstat',
+          parent,
+          sha,
+          '--',
+        ]
+      : ['show', '--format=', '--numstat', sha],
+    repoPath
+  )
   let linesAdded = 0
   let linesDeleted = 0
   for (const line of stats.stdout.split('\n')) {
@@ -4475,7 +4502,7 @@ async function getCommitDetails(repoPath, sha) {
   return { files, linesAdded, linesDeleted }
 }
 
-async function getDiff(repoPath, url) {
+async function getDiff(repoPath, url, literalPaths = false) {
   const filePath = requireString(url.searchParams.get('file'), 'file')
   const sha = url.searchParams.get('sha')
   const oldPath = url.searchParams.get('oldPath') || filePath
@@ -4512,7 +4539,10 @@ async function getDiff(repoPath, url) {
           filePath,
         ]
     : ['diff', '--no-ext-diff', '--no-color', 'HEAD', '--', filePath]
-  let result = await git(args, repoPath, [0, 1])
+  const diffArgs = literalPaths
+    ? ['--literal-pathspecs', args[0], '--no-textconv', ...args.slice(1)]
+    : args
+  let result = await git(diffArgs, repoPath, [0, 1])
 
   if (!commitish && result.stdout.length === 0) {
     result = await git(
@@ -8719,6 +8749,8 @@ function createServer(options = {}) {
     ? fs.realpathSync(options.changesRepository)
     : null
   let changedFiles = new Map()
+  const visibleCommits = new Set()
+  const inspectedCommits = new Map()
   let latestStatusRequest = 0
   let server = null
   const services = {
@@ -8766,6 +8798,40 @@ function createServer(options = {}) {
         if (!isAuthorizedApiRequest(req, sessionToken))
           return sendJson(res, 403, { error: 'Invalid companion session' })
         if (changesRepository) {
+          if (
+            req.method === 'GET' &&
+            url.pathname === '/api/branches/current'
+          ) {
+            const branches = await getBranches(changesRepository)
+            return sendJson(res, 200, { ...branches, remotes: [] })
+          }
+          if (req.method === 'GET' && url.pathname === '/api/history') {
+            const historyURL = new URL(url)
+            historyURL.searchParams.delete('ref')
+            const limit = Number(historyURL.searchParams.get('limit') || 100)
+            const skip = Number(historyURL.searchParams.get('skip') || 0)
+            if (
+              !Number.isSafeInteger(limit) ||
+              !Number.isSafeInteger(skip) ||
+              limit < 1 ||
+              limit > 500 ||
+              skip < 0
+            )
+              return sendJson(res, 400, { error: 'Invalid history page' })
+            const history = await getHistory(changesRepository, historyURL)
+            for (const commit of history.commits) visibleCommits.add(commit.sha)
+            return sendJson(res, 200, history)
+          }
+          if (req.method === 'GET' && url.pathname === '/api/commit') {
+            const sha = url.searchParams.get('sha')
+            if (!visibleCommits.has(sha))
+              return sendJson(res, 404, {
+                error: 'Commit is no longer in the loaded history',
+              })
+            const details = await getCommitDetails(changesRepository, sha, true)
+            inspectedCommits.set(sha, details.files)
+            return sendJson(res, 200, details)
+          }
           if (req.method === 'GET' && url.pathname === '/api/status') {
             const request = ++latestStatusRequest
             const status = await getStatus(changesRepository)
@@ -8776,6 +8842,30 @@ function createServer(options = {}) {
             return sendJson(res, 200, status)
           }
           if (req.method === 'GET' && url.pathname === '/api/diff') {
+            const sha = url.searchParams.get('sha')
+            if (sha) {
+              const entry = inspectedCommits
+                .get(sha)
+                ?.find(file => file.path === url.searchParams.get('file'))
+              if (!entry)
+                return sendJson(res, 404, {
+                  error: 'File is outside the selected commit',
+                })
+              const commitURL = new URL('/api/diff', url)
+              commitURL.searchParams.set('file', entry.path)
+              commitURL.searchParams.set('commitish', sha)
+              if (entry.oldPath)
+                commitURL.searchParams.set('oldPath', entry.oldPath)
+              commitURL.searchParams.set(
+                'parentCommitish',
+                entry.parentCommitish
+              )
+              return sendJson(
+                res,
+                200,
+                await getDiff(changesRepository, commitURL, true)
+              )
+            }
             const file = changedFiles.get(url.searchParams.get('file'))
             if (!file)
               return sendJson(res, 404, {
@@ -8789,7 +8879,7 @@ function createServer(options = {}) {
             )
           }
           return sendJson(res, 404, {
-            error: 'Unavailable in the Changes viewer',
+            error: 'Unavailable in the Git viewer',
           })
         }
         const handled = await routeApi(req, res, url, services)

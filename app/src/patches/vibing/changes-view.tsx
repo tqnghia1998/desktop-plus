@@ -1,109 +1,105 @@
 import * as React from 'react'
-import { CommittedFileChange } from '../../models/status'
-import { Changes } from '../../ui/changes'
-import type { Dispatcher } from '../../ui/dispatcher'
-import { FileList } from '../../ui/history/file-list'
-import { Button } from '../../ui/lib/button'
-import { TextBox } from '../../ui/lib/text-box'
+import { RepositorySectionTab } from '../../lib/app-state'
+import { getNumber, setNumber } from '../../lib/local-storage'
 import { RepositoryLayout } from '../../ui/repository-layout'
+import { RepositoryTabs } from '../../ui/repository-tabs'
+import { useApplicationState } from '../web/application'
+import { DesktopChangesView } from '../web/changes'
 import { webGitClient } from '../web/client'
-import type { WebDiff, WebStatus } from '../web/contracts'
-import {
-  getDesktopDiff,
-  getDesktopFileStatus,
-  getDesktopRepository,
-  getDesktopSubmoduleDiff,
-  getDesktopWorkingDirectoryFile,
-} from '../web/models'
+import { DesktopHistoryView } from '../web/history'
+import { webPlatform } from '../web/platform'
 import {
   useWebDiffPresentationPreferencesState,
   webSidebarWidth,
+  webSidebarWidthStorageKey,
   WebDiffPresentationPreferencesContext,
 } from '../web/preferences'
 import { DesktopAppChrome } from '../web/repository'
+import { createWebApplicationStore } from '../web/store'
+import { useHostRefresh } from './embedding'
 
 export function VibingChangesView({ path }: { readonly path: string }) {
+  const [store] = React.useState(() =>
+    createWebApplicationStore(webGitClient, webPlatform, path)
+  )
+  const { dispatcher } = store
+  const state = useApplicationState(store)
   const preferences = useWebDiffPresentationPreferencesState()
-  const [status, setStatus] = React.useState<WebStatus | null>(null)
-  const [statusError, setStatusError] = React.useState('')
-  const [revision, refresh] = React.useReducer((n: number) => n + 1, 0)
-  const [diffState, setDiffState] = React.useState<{
-    readonly path: string
-    readonly status: WebStatus
-    readonly diff: WebDiff | null
-    readonly error?: string
-  } | null>(null)
-  const [query, setQuery] = React.useState('')
-  const [selection, setSelection] = React.useState<string>()
-  const [width, setWidth] = React.useState(320)
-  const [treeView, setTreeView] = React.useState(false)
+  const [sidebarWidth, setSidebarWidth] = React.useState(() =>
+    getNumber(webSidebarWidthStorageKey, webSidebarWidth.default)
+  )
+  const showHistory = state.selectedSection === 'history'
+  const selectedSHA = state.selectedHistoryCommitSHA
+  const selectedHistoryFile = state.selectedHistoryFilePath
+  const firstCommit = state.history[0]?.sha
+  const firstCommitFile = state.historyCommitDetails?.files[0]?.path
+  const firstChangedFile = state.status?.workingDirectory.files[0]?.path
+
+  useHostRefresh(store, dispatcher)
+  React.useEffect(() => {
+    void dispatcher.refresh()
+  }, [dispatcher])
 
   React.useEffect(() => {
-    let current = true
-    void webGitClient.getStatus(path).then(
-      nextStatus => {
-        if (!current) return
-        setStatus(nextStatus)
-        setStatusError('')
-      },
-      error => {
-        if (current) setStatusError(String(error.message || error))
-      }
-    )
-    return () => {
-      current = false
+    if (!showHistory && !state.selectedFilePath && firstChangedFile) {
+      void dispatcher.selectFile(firstChangedFile)
     }
-  }, [path, revision])
-
-  const sourceFiles = status?.workingDirectory.files
-  const files = React.useMemo(() => {
-    const filter = query.trim().toLowerCase()
-    return (sourceFiles || [])
-      .filter(
-        file =>
-          file.path.toLowerCase().includes(filter) ||
-          file.oldPath?.toLowerCase().includes(filter)
-      )
-      .map(
-        file =>
-          new CommittedFileChange(file.path, getDesktopFileStatus(file), '', '')
-      )
-  }, [query, sourceFiles])
-  const selected = files.find(file => file.path === selection) || files[0]
-  const selectedPath = selected?.path
+  }, [dispatcher, firstChangedFile, showHistory, state.selectedFilePath])
 
   React.useEffect(() => {
-    if (!selectedPath || !status) return
-    let current = true
-    void webGitClient.getDiff(path, selectedPath).then(
-      diff => {
-        if (current) setDiffState({ path: selectedPath, status, diff })
-      },
-      error => {
-        if (current)
-          setDiffState({
-            path: selectedPath,
-            status,
-            diff: null,
-            error: String(error.message || error),
-          })
-      }
-    )
-    return () => {
-      current = false
+    if (showHistory && !selectedSHA && firstCommit) {
+      void dispatcher.inspectHistoryCommit(firstCommit)
     }
-  }, [path, selectedPath, status])
+  }, [dispatcher, firstCommit, selectedSHA, showHistory])
 
-  const sourceFile = sourceFiles?.find(file => file.path === selectedPath)
-  const file = sourceFile && getDesktopWorkingDirectoryFile(sourceFile)
-  const matchingDiff =
-    diffState?.path === selectedPath && diffState?.status === status
-      ? diffState
-      : null
-  const rawDiff = matchingDiff?.diff || null
-  const diff = sourceFile?.status.submoduleStatus
-    ? getDesktopSubmoduleDiff(sourceFile, rawDiff)
-    : getDesktopDiff(rawDiff)
+  React.useEffect(() => {
+    if (showHistory && selectedSHA && !selectedHistoryFile && firstCommitFile) {
+      void dispatcher.selectHistoryFile(firstCommitFile)
+    }
+  }, [
+    dispatcher,
+    firstCommitFile,
+    selectedHistoryFile,
+    selectedSHA,
+    showHistory,
+  ])
+
+  const changeSidebarWidth = (value: number) => {
+    setNumber(webSidebarWidthStorageKey, value)
+    setSidebarWidth(value)
+  }
+
+  const renderView = (mode: 'content' | 'sidebar') =>
+    showHistory ? (
+      <DesktopHistoryView
+        readOnly
+        state={state}
+        dispatcher={dispatcher}
+        mode={mode}
+        selectedSHAs={selectedSHA ? [selectedSHA] : []}
+        onSelectedSHAsChanged={() => undefined}
+        confirmCheckoutCommit={true}
+        onConfirmCheckoutCommitChanged={() => undefined}
+        preferAbsoluteDates={false}
+        showConventionalCommitBadges={true}
+        onCommitMessagePopup={() => undefined}
+        onHistoryRewriteStarted={() => undefined}
+      />
+    ) : (
+      <DesktopChangesView
+        readOnly
+        state={state}
+        dispatcher={dispatcher}
+        mode={mode}
+        availableWidth={sidebarWidth - 1}
+        onStashActionChanged={() => undefined}
+        showCommitLengthWarning={false}
+        commitSummaryLengthWarningThreshold={50}
+        showChangesFilter={true}
+        showStashedChanges={false}
+        showCommitAuthorInfo={false}
+      />
+    )
 
   return (
     <WebDiffPresentationPreferencesContext.Provider value={preferences}>
@@ -114,103 +110,40 @@ export function VibingChangesView({ path }: { readonly path: string }) {
         theme={preferences.theme}
       >
         <RepositoryLayout
-          sidebarWidth={{ value: width, min: webSidebarWidth.min, max: 560 }}
-          onSidebarResize={setWidth}
-          onSidebarReset={() => setWidth(320)}
+          sidebarWidth={{
+            value: sidebarWidth,
+            min: webSidebarWidth.min,
+            max: webSidebarWidth.max,
+          }}
+          onSidebarResize={changeSidebarWidth}
+          onSidebarReset={() => changeSidebarWidth(webSidebarWidth.default)}
           sidebar={
-            <div className="vibing-changes-sidebar">
-              <div className="vibing-changes-filter">
-                <TextBox
-                  label="Filter files"
-                  value={query}
-                  onValueChanged={setQuery}
-                  type="search"
-                  displayClearButton
-                />
-                <Button size="small" onClick={() => setTreeView(!treeView)}>
-                  {treeView ? 'List view' : 'Tree view'}
-                </Button>
-                <Button size="small" onClick={() => refresh()}>
-                  Refresh
-                </Button>
-              </div>
-              <div className="vibing-changes-count" role="status">
-                {statusError ||
-                  (status
-                    ? `${
-                        files.length === sourceFiles?.length
-                          ? files.length
-                          : `${files.length} of ${sourceFiles?.length}`
-                      } changed files`
-                    : 'Reading changes…')}
-              </div>
-              <FileList
-                files={files}
-                availableWidth={width}
-                selectedFiles={selected ? [selected] : []}
-                onSelectionChanged={items => setSelection(items[0]?.path)}
-                onRowDoubleClick={() => undefined}
-                selectionMode="single"
-                treeView={treeView}
-              />
-            </div>
-          }
-          content={
-            file && rawDiff ? (
-              <Changes
-                key={file.id}
-                repository={getDesktopRepository(path)}
-                file={file}
-                diff={diff}
-                externalFileContents={
-                  rawDiff.fileContents
-                    ? { file, ...rawDiff.fileContents }
-                    : null
+            <>
+              <RepositoryTabs
+                selectedSection={
+                  showHistory
+                    ? RepositorySectionTab.History
+                    : RepositorySectionTab.Changes
                 }
-                dispatcher={
-                  {
-                    onShowDiffMinimapChanged:
-                      preferences.onShowDiffMinimapChanged,
-                    onShowSideBySideDiffChanged:
-                      preferences.onShowSideBySideDiffChanged,
-                    onWrapDiffLinesChanged: preferences.onWrapDiffLinesChanged,
-                    onHideWhitespaceInChangesDiffChanged: (value: boolean) => {
-                      preferences.onHideWhitespaceInDiffChanged(value)
-                      return Promise.resolve()
-                    },
-                  } as unknown as Dispatcher
+                changesCount={state.status?.workingDirectory.files.length || 0}
+                showCompareTab={false}
+                onTabClicked={section =>
+                  void dispatcher.selectSection(
+                    section === RepositorySectionTab.History
+                      ? 'history'
+                      : 'changes'
+                  )
                 }
-                readOnly
-                isCommitting={false}
-                hideWhitespaceInDiff={preferences.hideWhitespaceInDiff}
-                imageDiffType={preferences.imageDiffType}
-                onChangeImageDiffType={preferences.onImageDiffTypeChanged}
-                onDiffOptionsOpened={() => undefined}
-                onOpenSubmodule={() => undefined}
-                askForConfirmationOnDiscardChanges={true}
-                showDiffCheckMarks={false}
-                showDiffMinimap={preferences.showDiffMinimap}
-                showSideBySideDiff={preferences.showSideBySideDiff}
-                wrapDiffLines={preferences.wrapDiffLines}
               />
-            ) : (
-              <div
-                className="vibing-changes-empty"
-                role={matchingDiff?.error ? 'alert' : 'status'}
-              >
-                {matchingDiff?.error ||
-                  (file
-                    ? 'Reading diff…'
-                    : status?.workingDirectory.files.length
-                    ? 'No files match the filter.'
-                    : status
-                    ? 'No local changes.'
-                    : statusError
-                    ? 'Changes unavailable.'
-                    : '')}
-              </div>
-            )
+              {state.error ? (
+                <div className="panel blankslate" role="alert">
+                  {state.error}
+                </div>
+              ) : null}
+              {renderView('sidebar')}
+            </>
           }
+          content={renderView('content')}
         />
       </DesktopAppChrome>
     </WebDiffPresentationPreferencesContext.Provider>

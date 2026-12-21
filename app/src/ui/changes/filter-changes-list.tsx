@@ -125,6 +125,7 @@ const StashIcon: OcticonSymbolVariant = {
 const GitIgnoreFileName = '.gitignore'
 
 interface IFilterChangesListProps {
+  readonly readOnly?: boolean
   readonly commitIdentityMode?: CommitIdentityMode
   readonly repository: Repository
   readonly repositoryAccount: Account | null
@@ -614,6 +615,7 @@ export class FilterChangesList extends React.Component<
 
   private get isSelectionDisabled(): boolean {
     return (
+      this.props.readOnly === true ||
       this.props.isCommitting ||
       this.props.repositoryMutationBlocked === true ||
       (this.props.assistedCommitState !== undefined &&
@@ -1921,6 +1923,7 @@ export class FilterChangesList extends React.Component<
       <div className="filter-box-container">
         <span>
           <ChangesListFilterOptions
+            readOnly={this.props.readOnly}
             fileListFilter={this.props.fileListFilter}
             filteredItems={this.state.filteredItems}
             onFilterToIncludedInCommit={this.onFilterToIncludedInCommit}
@@ -1983,11 +1986,13 @@ export class FilterChangesList extends React.Component<
             filterTextBox={this.filterTextBox}
             onFilterListResultsChanged={this.onFilterListResultsChanged}
             selectedItems={this.state.selectedItems}
-            selectionMode="multi"
+            selectionMode={this.props.readOnly ? 'single' : 'multi'}
             renderItem={this.renderChangedFile}
             renderGroupHeader={this.renderFolder}
             onItemClick={this.onChangedFileClick}
-            onItemDoubleClick={this.onChangedFileDoubleClick}
+            onItemDoubleClick={
+              this.props.readOnly ? undefined : this.onChangedFileDoubleClick
+            }
             onItemKeyboardFocus={this.onChangedFileFocus}
             onItemBlur={this.onChangedFileBlur}
             onScroll={this.onScroll}
@@ -2027,8 +2032,8 @@ export class FilterChangesList extends React.Component<
           />
         </div>
         {this.renderStashedChanges()}
-        {this.renderHiddenChangesWarning()}
-        {this.renderCommitMessageForm()}
+        {!this.props.readOnly && this.renderHiddenChangesWarning()}
+        {!this.props.readOnly && this.renderCommitMessageForm()}
       </>
     )
   }

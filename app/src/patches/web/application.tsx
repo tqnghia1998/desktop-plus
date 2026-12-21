@@ -92,7 +92,7 @@ interface WebAppProps {
   readonly dispatcher: WebDispatcher
 }
 
-function useApplicationState(store: WebApplicationStore) {
+export function useApplicationState(store: WebApplicationStore) {
   const [state, setState] = React.useState<WebApplicationState>(
     store.getState()
   )

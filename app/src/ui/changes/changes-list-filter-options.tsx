@@ -19,6 +19,7 @@ import { IChangesListItem } from './filter-changes-list'
 import { WorkingDirectoryStatus } from '../../models/status'
 
 interface IChangesListFilterOptionsProps {
+  readonly readOnly?: boolean
   readonly fileListFilter: IFileListFilterState
   readonly filteredItems: Map<string, IChangesListItem>
   readonly workingDirectory: WorkingDirectoryStatus
@@ -169,24 +170,28 @@ export class ChangesListFilterOptions extends React.Component<
           </button>
         </div>
         <div className="filter-options">
-          <Checkbox
-            value={
-              this.props.fileListFilter.isIncludedInCommit
-                ? CheckboxValue.On
-                : CheckboxValue.Off
-            }
-            onChange={this.onFilterToIncludedInCommit}
-            label={`Included in commit (${includedFilesCount})`}
-          />
-          <Checkbox
-            value={
-              this.props.fileListFilter.isExcludedFromCommit
-                ? CheckboxValue.On
-                : CheckboxValue.Off
-            }
-            onChange={this.onFilterExcludedFiles}
-            label={`Excluded from commit (${excludedFilesCount})`}
-          />
+          {!this.props.readOnly && (
+            <>
+              <Checkbox
+                value={
+                  this.props.fileListFilter.isIncludedInCommit
+                    ? CheckboxValue.On
+                    : CheckboxValue.Off
+                }
+                onChange={this.onFilterToIncludedInCommit}
+                label={`Included in commit (${includedFilesCount})`}
+              />
+              <Checkbox
+                value={
+                  this.props.fileListFilter.isExcludedFromCommit
+                    ? CheckboxValue.On
+                    : CheckboxValue.Off
+                }
+                onChange={this.onFilterExcludedFiles}
+                label={`Excluded from commit (${excludedFilesCount})`}
+              />
+            </>
+          )}
           <Checkbox
             value={
               this.props.fileListFilter.isNewFile

@@ -29,7 +29,6 @@ interface IFileListProps {
   ) => void
   /** Group files by folder in a collapsible tree */
   readonly treeView?: boolean
-  readonly selectionMode?: 'single' | 'multi'
   /** Extra context menu items for a folder in the tree view */
   readonly getFolderContextMenuItems?: (
     path: string
@@ -201,7 +200,7 @@ export class FileList extends React.Component<IFileListProps, IFileListState> {
           rowRenderer={this.renderRow}
           rowCount={this.rows.length}
           rowHeight={this.props.rowHeight ?? 29}
-          selectionMode={this.props.selectionMode ?? 'multi'}
+          selectionMode="multi"
           selectedRows={this.selectedRowsForFiles()}
           canSelectRow={this.canSelectRow}
           onSelectionChanged={this.onSelectionChanged}

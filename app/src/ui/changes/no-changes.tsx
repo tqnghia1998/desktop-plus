@@ -65,6 +65,7 @@ function formatParentMenuLabel(menuItem: IMenuItemInfo) {
 const PaperStackImage = encodePathAsUrl(__dirname, 'static/paper-stack.svg')
 
 interface INoChangesProps {
+  readonly readOnly?: boolean
   readonly dispatcher: Dispatcher
 
   /**
@@ -868,13 +869,14 @@ export class NoChanges extends React.Component<
             <div className="text">
               <h1>No local changes</h1>
               <p>
-                There are no uncommitted changes in this repository. Here are
-                some friendly suggestions for what to do next.
+                There are no uncommitted changes in this repository.
+                {!this.props.readOnly &&
+                  ' Here are some friendly suggestions for what to do next.'}
               </p>
             </div>
             <img src={PaperStackImage} className="blankslate-image" alt="" />
           </div>
-          {this.renderActions()}
+          {!this.props.readOnly && this.renderActions()}
         </div>
       </div>
     )

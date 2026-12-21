@@ -52,6 +52,7 @@ import {
 import { ChangedFilesHeader } from './changed-files-header'
 
 interface ISelectedCommitsProps {
+  readonly readOnly?: boolean
   readonly repository: Repository
   readonly dispatcher: Dispatcher
   readonly emoji: Map<string, Emoji>
@@ -175,7 +176,7 @@ export class SelectedCommits extends DiffPresentationStateComponent<
     const files = this.filteredFiles
     const file = files[row]
 
-    this.props.onOpenInExternalEditor(file.path)
+    if (!this.props.readOnly) this.props.onOpenInExternalEditor(file.path)
   }
 
   public componentWillUpdate(nextProps: ISelectedCommitsProps) {
@@ -255,7 +256,9 @@ export class SelectedCommits extends DiffPresentationStateComponent<
           }
           onChangeImageDiffType={this.props.onChangeImageDiffType}
           onHideWhitespaceInDiffChanged={this.onHideWhitespaceInDiffChanged}
-          onOpenSubmodule={this.props.onOpenSubmodule}
+          onOpenSubmodule={
+            this.props.readOnly ? undefined : this.props.onOpenSubmodule
+          }
         />
       </div>
     )
@@ -366,10 +369,12 @@ export class SelectedCommits extends DiffPresentationStateComponent<
           selectedFiles={this.state.selectedFiles}
           availableWidth={availableWidth}
           rowHeight={this.props.fileListRowHeight}
-          onContextMenu={this.onContextMenu}
+          onContextMenu={this.props.readOnly ? undefined : this.onContextMenu}
           onRowDoubleClick={this.onRowDoubleClick}
           treeView={this.props.fileTreeView}
-          getFolderContextMenuItems={this.getFolderContextMenuItems}
+          getFolderContextMenuItems={
+            this.props.readOnly ? undefined : this.getFolderContextMenuItems
+          }
         />
       </>
     )

@@ -68,14 +68,16 @@ New custom policy belongs in a patch module, with an explicit import or prop at
 the shared boundary. Avoid runtime monkey patches, a patch registry, and copies
 of shared visual components.
 
-## Vibing Changes viewer
+## Vibing Git tool
 
 Vibing launches the companion with `DESKTOP_PLUS_VIBING_WORKTREE` and a
-per-view `DESKTOP_PLUS_VIBING_ENTRY`. This mode binds a single local worktree
-and exposes only authenticated status and diff reads. The renderer uses
-Desktop Plus's file list, resizable repository layout and read-only diff
-controls. The standalone browser app keeps its own repository and Git workflow
-surface. The host closes the child's stdin when its lifetime ends.
+per-view `DESKTOP_PLUS_VIBING_ENTRY`. The tool renders the original Changes and
+History tabs below the repository toolbar boundary, with the active worktree
+fixed by Vibing. The companion exposes authenticated, local status, refs,
+history, commit details and per-file diffs. Each commit and file is resolved
+from the loaded history and the commit's own file list. Merge commit patches
+use the first parent. The standalone browser app keeps its repository and Git
+workflow surface. The host closes the child's stdin when its lifetime ends.
 
 Run `node --test web-server/test-vibing-changes.js` for the restricted companion
 contract. The production renderer and runtime manifest must share the fork pin.

@@ -502,9 +502,13 @@ function initialState(): WebApplicationState {
 
 export function createWebApplicationStore(
   git: WebGitClient,
-  platform: WebPlatform
+  platform: WebPlatform,
+  boundRepository?: string
 ): WebApplicationStore & { readonly dispatcher: WebDispatcher } {
   let state = initialState()
+  if (boundRepository) {
+    state = { ...state, selectedRepositoryPath: boundRepository }
+  }
   let persisted = loadPersistedState()
   const listeners = new Set<() => void>()
   let retryLastAction: (() => Promise<void>) | null = null
@@ -774,7 +778,9 @@ export function createWebApplicationStore(
     const selectedFileBeforeRefresh = state.selectedFilePath
     update({ loading: true, error: null })
     try {
-      let comparisonState = getStoredComparisonState(path)
+      let comparisonState = getStoredComparisonState(
+        boundRepository ? null : path
+      )
       const [status, branches, history] = await Promise.all([
         git.getStatus(path),
         git.getBranches(path),
@@ -810,7 +816,9 @@ export function createWebApplicationStore(
         state.selectedRepositoryPath !== path
       )
         return
-      const gitIdentity = await git.getGitIdentity(path)
+      const gitIdentity = boundRepository
+        ? null
+        : await git.getGitIdentity(path)
       if (
         generation !== repositoryRefreshGeneration ||
         state.selectedRepositoryPath !== path
