@@ -161,16 +161,16 @@ dialog {
   min-width: 600px;
 }
 
-/* The host's iframe is compact; keep every semantic type token 1px larger
+/* The host's iframe uses semantic type tokens 2px larger
  * than the desktop default. */
 :root {
-  --font-size: 13px;
-  --font-size-sm: 12px;
-  --font-size-md: 15px;
-  --font-size-lg: 29px;
-  --font-size-xl: 33px;
-  --font-size-xxl: 43px;
-  --font-size-xs: 10px;
+  --font-size: 14px;
+  --font-size-sm: 13px;
+  --font-size-md: 16px;
+  --font-size-lg: 30px;
+  --font-size-xl: 34px;
+  --font-size-xxl: 44px;
+  --font-size-xs: 11px;
 
   /* Keep the shared desktop spacing rhythm with compact controls. */
   --button-height: 32px;

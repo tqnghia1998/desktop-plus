@@ -76,7 +76,7 @@ assert.match(
   webApp,
   /commitGraph_loadFilterAuthors: \(\) => Promise\.resolve\(\)/
 )
-assert.match(webApp, /defaultDiffFontSize \+ 1/)
+assert.match(webApp, /getNumber\('diff-font-size', defaultDiffFontSize \+ 2\)/)
 assert.match(webApp, /fileListRowHeight=\{32\}/)
 assert.match(webApp, /compactHeader/)
 assert.match(webApp, /readonly branches\?: ReadonlyArray<Branch>/)
