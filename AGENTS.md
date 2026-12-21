@@ -3,6 +3,8 @@
 Read [`docs/web-patches.md`](docs/web-patches.md) before changing the browser
 port or Space App Vibing integration. Read
 [`web-server/FORK-OVERLAY.md`](web-server/FORK-OVERLAY.md) when syncing upstream.
+Use its [Vibing maintenance policy](web-server/FORK-OVERLAY.md#vibing-maintenance-branch)
+for changes to the revision Vibing ships.
 
 - General browser workflows and compatibility helpers live under
   `app/src/patches/web/`; host-specific hooks and appearance live under

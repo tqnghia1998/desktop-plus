@@ -12,9 +12,24 @@ ownership and the remaining shared-code hooks. The fork's delta over upstream is
 2. **The Space App Vibing embedding integration** — documented in the table
    below.
 
-When syncing from upstream (`git fetch upstream && git merge upstream/main`),
-retain every item in the table, then run the verification at the bottom. Any
-new intentional difference added later must be added to this table.
+## Vibing maintenance branch
+
+Vibing ships Desktop Plus Web 4.0.0 from baseline tag
+`vibing-baseline-2026-12-21` at `300d362ad8ca453cc829452eacb3c751081a893f`.
+Advance `vibing/maintenance` through reviewed patches for security, Git or
+macOS compatibility, and requested Git tool changes. Fetch upstream when
+reviewing an individual fix, then cherry-pick or adapt that patch on the
+maintenance branch. Keep the baseline tag fixed.
+
+Run the web checks and the scoped companion test
+(`node --test web-server/test-vibing-changes.js`) before rebuilding Vibing’s
+bundle from a selected maintenance commit. Set `BUILD_SHA` to that commit’s
+full SHA when building the production renderer. Verify Changes, History,
+Compare, commit and stash workflows in the host and update the renderer,
+runtime archive, and manifests together.
+
+Use the overlay checklist below for branches that still track upstream.
+Retain each applicable difference and record new intentional changes.
 
 ## Intentional differences from upstream
 
