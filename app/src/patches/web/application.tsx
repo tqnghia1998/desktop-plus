@@ -1,8 +1,4 @@
-import {
-  getEmbeddedParentOrigin,
-  useHostRefresh,
-  useRepositoryQuery,
-} from '../vibing/embedding'
+import { useHostRefresh } from '../vibing/embedding'
 import * as React from 'react'
 import { useStoredBoolean } from './preferences-state'
 import { SuccessfulCherryPick } from '../../ui/banners/successful-cherry-pick'
@@ -66,29 +62,17 @@ import {
   WebDiffPresentationPreferencesContext,
   DesktopPreferencesDialog,
 } from './preferences'
+import { DesktopAppChrome, DesktopRepositoryView } from './repository'
 import {
-  DesktopHome,
-  DesktopAppChrome,
-  DesktopRepositoryView,
-} from './repository'
-import {
-  DesktopAddExistingRepositoryDialog,
-  DesktopCloneRepositoryDialog,
-  DesktopCreateRepositoryDialog,
-  DesktopRepositorySettingsDialog,
-  DesktopChangeRepositoryAliasDialog,
   DesktopRelocateRepositoryDialog,
-  DesktopEditRepositoryGroupDialog,
   DesktopConfirmRemoveRepositoryDialog,
 } from './repository-dialogs'
-import { DesktopToolbar } from './toolbar'
 import {
   DesktopOperationAuthPrompt,
   DesktopAppError,
 } from './operation-dialogs'
 
 interface WebAppProps {
-  readonly workspaceOnly?: boolean
   readonly store: WebApplicationStore
   readonly dispatcher: WebDispatcher
 }
@@ -104,12 +88,7 @@ function useApplicationState(store: WebApplicationStore) {
   return state
 }
 
-export function WebApp({
-  store,
-  dispatcher,
-  workspaceOnly = false,
-}: WebAppProps) {
-  const isEmbedded = getEmbeddedParentOrigin() !== null
+export function WebApp({ store, dispatcher }: WebAppProps) {
   const state = useApplicationState(store)
   const [undoneCherryPick, setUndoneCherryPick] = React.useState<{
     readonly branch: string
@@ -125,25 +104,7 @@ export function WebApp({
       )
     )
   )
-  const [repositoryDialogOpen, setRepositoryDialogOpen] = React.useState(false)
-  const [repositorySettingsOpen, setRepositorySettingsOpen] =
-    React.useState(false)
   const [preferencesOpen, setPreferencesOpen] = React.useState(false)
-  const [toolbarMenuRequests, setToolbarMenuRequests] = React.useState({
-    createBranch: 0,
-    renameBranch: 0,
-    deleteBranch: 0,
-    discardAllChanges: 0,
-    permanentlyDiscardAllChanges: 0,
-    stashAllChanges: 0,
-    newWorktree: 0,
-    openWithEditor: 0,
-    deleteUnusedLocalBranches: 0,
-    manageRemotes: 0,
-    mergeBranch: 0,
-    squashMergeBranch: 0,
-    rebaseBranch: 0,
-  })
   const [browserNotificationsEnabled, updateBrowserNotificationsEnabled] =
     useStoredBoolean(webBrowserNotificationsEnabledStorageKey, true)
   const [showChangesFilter] = React.useState(() =>
@@ -152,13 +113,7 @@ export function WebApp({
   const [showStashedChanges] = React.useState(() =>
     getBoolean(webShowStashedChangesStorageKey, true)
   )
-  const [repositoryAliasTarget, setRepositoryAliasTarget] = React.useState<
-    WebApplicationState['repositories'][number] | null
-  >(null)
   const [repositoryRemovalPath, setRepositoryRemovalPath] = React.useState<
-    string | null
-  >(null)
-  const [repositoryGroupToRename, setRepositoryGroupToRename] = React.useState<
     string | null
   >(null)
   const [repositoryRelocationPath, setRepositoryRelocationPath] =
@@ -284,13 +239,6 @@ export function WebApp({
     React.useState<WebIntegrationSelection>(() =>
       getStoredIntegrationSelection(webShellIntegrationStorageKey)
     )
-  const [repositorySetupMode, setRepositorySetupMode] = React.useState<
-    'clone' | 'init' | null
-  >(null)
-  const [cloneURL, setCloneURL] = React.useState('')
-  const [initialRepositoryPath, setInitialRepositoryPath] = React.useState<
-    string | undefined
-  >(undefined)
   const repositoryInspectionInFlight = React.useRef<string | null>(null)
   const [selectedHistorySHAs, setSelectedHistorySHAs] = React.useState<
     ReadonlyArray<string>
@@ -358,7 +306,7 @@ export function WebApp({
         openPreferences()
         return
       }
-      if (!workspaceOnly || !event.shiftKey || !selectedRepository) return
+      if (!event.shiftKey || !selectedRepository) return
       const key = event.key.toLowerCase()
       if (key === 'a') {
         void dispatcher.openIntegration(
@@ -381,13 +329,7 @@ export function WebApp({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [
-    dispatcher,
-    editorIntegration,
-    openPreferences,
-    selectedRepository,
-    workspaceOnly,
-  ])
+  }, [dispatcher, editorIntegration, openPreferences, selectedRepository])
 
   React.useEffect(() => {
     ;(
@@ -398,16 +340,6 @@ export function WebApp({
   }, [state.selectedRepositoryPath])
 
   useHostRefresh(store, dispatcher)
-
-  React.useEffect(() => {
-    if (!workspaceOnly && repositoryIndicatorsEnabled)
-      void dispatcher.refreshRepositoryIndicators()
-  }, [dispatcher, repositoryIndicatorsEnabled, workspaceOnly])
-
-  React.useEffect(() => {
-    if (repositorySetupMode === 'init' && state.repositorySetupOptions === null)
-      void dispatcher.loadRepositorySetupOptions()
-  }, [dispatcher, repositorySetupMode, state.repositorySetupOptions])
 
   React.useEffect(() => {
     if (
@@ -426,33 +358,6 @@ export function WebApp({
     state.selectedRepositoryPath,
   ])
 
-  useRepositoryQuery(dispatcher, state.selectedRepositoryPath, !workspaceOnly)
-
-  const openRepositoryDialog = () => setRepositoryDialogOpen(true)
-  const openCloneDialog = (url = '') => {
-    setCloneURL(url)
-    setInitialRepositoryPath(undefined)
-    setRepositorySetupMode('clone')
-  }
-  const openInitDialog = (repositoryPath?: string) => {
-    setCloneURL('')
-    setInitialRepositoryPath(repositoryPath)
-    setRepositorySetupMode('init')
-  }
-  const dismissRepositorySetup = () => {
-    setRepositorySetupMode(null)
-    setCloneURL('')
-    setInitialRepositoryPath(undefined)
-  }
-  const addRepositoryFromCreateDialog = (path: string) => {
-    dismissRepositorySetup()
-    void dispatcher.addRepository(path)
-  }
-  const openRepositoryAlias = (
-    repository: WebApplicationState['repositories'][number]
-  ) => {
-    setRepositoryAliasTarget(repository)
-  }
   const updateShowBranchName = (value: 'never' | 'always' | 'non-default') => {
     localStorage.setItem(webShowBranchNameStorageKey, value)
     setShowBranchName(value)
@@ -512,228 +417,77 @@ export function WebApp({
   const openRepositoryRelocation = (path: string) => {
     setRepositoryRelocationPath(path)
   }
-  const requestToolbarMenu = React.useCallback(
-    (menu: keyof typeof toolbarMenuRequests) => {
-      setToolbarMenuRequests(requests => ({
-        ...requests,
-        [menu]: requests[menu] + 1,
-      }))
-    },
-    []
-  )
   return (
     <WebIntegrationPreferencesContext.Provider
       value={{ editor: editorIntegration, shell: shellIntegration }}
     >
       <WebDiffPresentationPreferencesContext.Provider value={diffPreferences}>
-        {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-        !workspaceOnly &&
-        state.repositories.length === 0 ? (
-          <>
-            <DesktopHome
-              diffPreferences={diffPreferences}
-              dispatcher={dispatcher}
-              onOpenCloneDialog={openCloneDialog}
-              onOpenInitDialog={() => openInitDialog()}
-              onOpenRepositoryDialog={openRepositoryDialog}
+        <DesktopAppChrome
+          diffFontFamily={diffPreferences.diffFontFamily}
+          diffFontSize={diffPreferences.diffFontSize}
+          tabSize={diffPreferences.tabSize}
+          theme={diffPreferences.theme}
+        >
+          {state.cherryPickUndo ? (
+            <SuccessfulCherryPick
+              countCherryPicked={state.cherryPickUndo.count}
+              onDismissed={() => dispatcher.dismissCherryPickUndo()}
+              onUndo={() => {
+                const undo = state.cherryPickUndo
+                if (!undo) return
+                void dispatcher
+                  .runOperation('undo-cherry-pick', {
+                    values: [undo.branch, undo.originalTip, undo.rewrittenTip],
+                    confirmed: true,
+                  })
+                  .then(() =>
+                    setUndoneCherryPick({
+                      branch: undo.branch,
+                      count: undo.count,
+                    })
+                  )
+              }}
+              targetBranchName={state.cherryPickUndo.branch}
             />
-            {repositoryDialogOpen ? (
-              <DesktopAddExistingRepositoryDialog
-                dispatcher={dispatcher}
-                onCreateRepository={path => {
-                  setRepositoryDialogOpen(false)
-                  openInitDialog(path)
-                }}
-                onDismiss={() => setRepositoryDialogOpen(false)}
-              />
-            ) : null}
-            {repositorySetupMode === 'clone' ? (
-              <DesktopCloneRepositoryDialog
-                dispatcher={dispatcher}
-                initialURL={cloneURL}
-                onDismiss={dismissRepositorySetup}
-              />
-            ) : repositorySetupMode === 'init' ? (
-              <DesktopCreateRepositoryDialog
-                dispatcher={dispatcher}
-                initialPath={initialRepositoryPath}
-                onAddRepository={addRepositoryFromCreateDialog}
-                onDismiss={dismissRepositorySetup}
-              />
-            ) : null}
-          </>
-        ) : (
-          <>
-            <DesktopAppChrome
-              diffFontFamily={diffPreferences.diffFontFamily}
-              diffFontSize={diffPreferences.diffFontSize}
-              tabSize={diffPreferences.tabSize}
-              theme={diffPreferences.theme}
-            >
-              {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-                !workspaceOnly && (
-                  <DesktopToolbar
-                    dispatcher={dispatcher}
-                    onOpenRepositoryDialog={openRepositoryDialog}
-                    onOpenCloneDialog={() => openCloneDialog()}
-                    onOpenInitDialog={() => openInitDialog()}
-                    onChangeRepositoryAlias={openRepositoryAlias}
-                    onRemoveRepository={requestRepositoryRemoval}
-                    branchSortOrder={branchSortOrder}
-                    onBranchSortOrderChanged={updateBranchSortOrder}
-                    sidebarWidth={sidebarWidth}
-                    showBranchName={showBranchName}
-                    showChangedFileCount={showChangedFileCount}
-                    isEmbedded={isEmbedded}
-                    showWorktrees={showWorktrees}
-                    showWorktreesInRepositoryList={
-                      showWorktreesInRepositoryList
-                    }
-                    repositoryIndicatorsEnabled={repositoryIndicatorsEnabled}
-                    recentRepositoriesCount={recentRepositoriesCount}
-                    onCopyPath={path => void dispatcher.copyText(path)}
-                    onOpenPath={path => void dispatcher.openPath(path, true)}
-                    onOpenExternal={url => dispatcher.openExternal(url)}
-                    onOpenNewWindow={path =>
-                      dispatcher.openRepositoryInNewWindow(path)
-                    }
-                    onPullAllRepositories={() =>
-                      void dispatcher.pullAllRepositories()
-                    }
-                    onPullRepositoryGroup={group =>
-                      void dispatcher.pullRepositoryGroup(group)
-                    }
-                    onRenameRepositoryGroup={group =>
-                      setRepositoryGroupToRename(group)
-                    }
-                    toolbarMenuRequests={toolbarMenuRequests}
-                    confirmWorktreeRemoval={confirmWorktreeRemoval}
-                    onConfirmWorktreeRemovalChanged={
-                      updateConfirmWorktreeRemoval
-                    }
-                    confirmForcePush={confirmForcePush}
-                    confirmDiscardChanges={confirmDiscardChanges}
-                    onConfirmDiscardChangesChanged={updateConfirmDiscardChanges}
-                    underlineLinks={underlineLinks}
-                    uncommittedChangesStrategy={uncommittedChangesStrategy}
-                    state={state}
-                  />
-                )}
-              {state.cherryPickUndo ? (
-                <SuccessfulCherryPick
-                  countCherryPicked={state.cherryPickUndo.count}
-                  onDismissed={() => dispatcher.dismissCherryPickUndo()}
-                  onUndo={() => {
-                    const undo = state.cherryPickUndo
-                    if (!undo) return
-                    void dispatcher
-                      .runOperation('undo-cherry-pick', {
-                        values: [
-                          undo.branch,
-                          undo.originalTip,
-                          undo.rewrittenTip,
-                        ],
-                        confirmed: true,
-                      })
-                      .then(() =>
-                        setUndoneCherryPick({
-                          branch: undo.branch,
-                          count: undo.count,
-                        })
-                      )
-                  }}
-                  targetBranchName={state.cherryPickUndo.branch}
-                />
-              ) : undoneCherryPick ? (
-                <CherryPickUndone
-                  countCherryPicked={undoneCherryPick.count}
-                  onDismissed={() => setUndoneCherryPick(null)}
-                  targetBranchName={undoneCherryPick.branch}
-                />
-              ) : null}
-              <DesktopRepositoryView
-                dispatcher={dispatcher}
-                editorIntegration={editorIntegration}
-                onOpenPreferences={openPreferences}
-                onSidebarWidthChanged={updateSidebarWidth}
-                onSelectedHistorySHAsChanged={updateSelectedHistorySHAs}
-                selectedHistorySHAs={selectedHistorySHAs}
-                sidebarWidth={sidebarWidth}
-                state={state}
-                onRemoveRepository={requestRepositoryRemoval}
-                onRelocateRepository={openRepositoryRelocation}
-                preferAbsoluteDates={preferAbsoluteDates}
-                showConventionalCommitBadges={showConventionalCommitBadges}
-                confirmStashActions={confirmStashActions}
-                onConfirmStashActionsChanged={updateConfirmStashActions}
-                confirmCheckoutCommit={confirmCheckoutCommit}
-                onConfirmCheckoutCommitChanged={updateConfirmCheckoutCommit}
-                showCommitLengthWarning={showCommitLengthWarning}
-                showChangesFilter={showChangesFilter}
-                showStashedChanges={showStashedChanges}
-                showCommitAuthorInfo={showCommitAuthorInfo}
-                showCompareTab={workspaceOnly || showCompareTab}
-                commitSummaryLengthWarningThreshold={
-                  commitSummaryLengthWarningThreshold
-                }
-              />
-              <DesktopOperationAuthPrompt
-                dispatcher={dispatcher}
-                task={state.operationTask}
-              />
-              {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-              repositorySettingsOpen &&
-              selectedRepository ? (
-                <DesktopRepositorySettingsDialog
-                  branches={state.branches}
-                  dispatcher={dispatcher}
-                  onDismissed={() => setRepositorySettingsOpen(false)}
-                  onManageRemotes={() => {
-                    setRepositorySettingsOpen(false)
-                    requestToolbarMenu('manageRemotes')
-                  }}
-                  repository={selectedRepository}
-                />
-              ) : null}
-              <DesktopAppError dispatcher={dispatcher} state={state} />
-            </DesktopAppChrome>
-            {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-            repositoryDialogOpen ? (
-              <DesktopAddExistingRepositoryDialog
-                dispatcher={dispatcher}
-                onCreateRepository={path => {
-                  setRepositoryDialogOpen(false)
-                  openInitDialog(path)
-                }}
-                onDismiss={() => setRepositoryDialogOpen(false)}
-              />
-            ) : null}
-            {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-            repositorySetupMode === 'clone' ? (
-              <DesktopCloneRepositoryDialog
-                dispatcher={dispatcher}
-                initialURL={cloneURL}
-                onDismiss={dismissRepositorySetup}
-              />
-            ) : process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-              repositorySetupMode === 'init' ? (
-              <DesktopCreateRepositoryDialog
-                dispatcher={dispatcher}
-                initialPath={initialRepositoryPath}
-                onAddRepository={addRepositoryFromCreateDialog}
-                onDismiss={dismissRepositorySetup}
-              />
-            ) : null}
-            {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-            repositoryAliasTarget ? (
-              <DesktopChangeRepositoryAliasDialog
-                dispatcher={dispatcher}
-                onDismiss={() => setRepositoryAliasTarget(null)}
-                repository={repositoryAliasTarget}
-              />
-            ) : null}
-          </>
-        )}
+          ) : undoneCherryPick ? (
+            <CherryPickUndone
+              countCherryPicked={undoneCherryPick.count}
+              onDismissed={() => setUndoneCherryPick(null)}
+              targetBranchName={undoneCherryPick.branch}
+            />
+          ) : null}
+          <DesktopRepositoryView
+            dispatcher={dispatcher}
+            editorIntegration={editorIntegration}
+            onOpenPreferences={openPreferences}
+            onSidebarWidthChanged={updateSidebarWidth}
+            onSelectedHistorySHAsChanged={updateSelectedHistorySHAs}
+            selectedHistorySHAs={selectedHistorySHAs}
+            sidebarWidth={sidebarWidth}
+            state={state}
+            onRemoveRepository={requestRepositoryRemoval}
+            onRelocateRepository={openRepositoryRelocation}
+            preferAbsoluteDates={preferAbsoluteDates}
+            showConventionalCommitBadges={showConventionalCommitBadges}
+            confirmStashActions={confirmStashActions}
+            onConfirmStashActionsChanged={updateConfirmStashActions}
+            confirmCheckoutCommit={confirmCheckoutCommit}
+            onConfirmCheckoutCommitChanged={updateConfirmCheckoutCommit}
+            showCommitLengthWarning={showCommitLengthWarning}
+            showChangesFilter={showChangesFilter}
+            showStashedChanges={showStashedChanges}
+            showCommitAuthorInfo={showCommitAuthorInfo}
+            showCompareTab
+            commitSummaryLengthWarningThreshold={
+              commitSummaryLengthWarningThreshold
+            }
+          />
+          <DesktopOperationAuthPrompt
+            dispatcher={dispatcher}
+            task={state.operationTask}
+          />
+          <DesktopAppError dispatcher={dispatcher} state={state} />
+        </DesktopAppChrome>
         <DesktopPreferencesDialog
           branchSortOrder={branchSortOrder}
           browserNotificationsEnabled={browserNotificationsEnabled}
@@ -824,15 +578,6 @@ export function WebApp({
             dispatcher={dispatcher}
             oldPath={repositoryRelocationPath}
             onDismiss={() => setRepositoryRelocationPath(null)}
-          />
-        ) : null}
-        {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
-        repositoryGroupToRename ? (
-          <DesktopEditRepositoryGroupDialog
-            dispatcher={dispatcher}
-            groupName={repositoryGroupToRename}
-            onDismiss={() => setRepositoryGroupToRename(null)}
-            repositories={state.repositories}
           />
         ) : null}
         {repositoryRemovalPath ? (

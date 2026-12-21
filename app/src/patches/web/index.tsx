@@ -10,6 +10,7 @@ import { createWebApplicationStore } from './store'
 ).__DESKTOP_PLUS_SOURCE_RENDERER__ = true
 
 const workspacePath = window.__DESKTOP_PLUS_RUNTIME__?.changesRepository
+if (!workspacePath) throw new Error('Desktop Plus requires a Vibing worktree')
 const store = createWebApplicationStore(
   webGitClient,
   webPlatform,
@@ -17,10 +18,6 @@ const store = createWebApplicationStore(
 )
 
 ReactDOM.render(
-  <WebApp
-    dispatcher={store.dispatcher}
-    store={store}
-    workspaceOnly={workspacePath !== undefined}
-  />,
+  <WebApp dispatcher={store.dispatcher} store={store} />,
   document.getElementById('root')
 )

@@ -8,11 +8,9 @@ const { test } = require('node:test')
 const packagedServer = process.env.DESKTOP_PLUS_TEST_SERVER
 const { createServer } = require(packagedServer || './server')
 
-if (packagedServer) {
-  test('the packaged companion requires a Vibing worktree', () => {
-    assert.throws(() => createServer(), /requires a bound worktree/)
-  })
-}
+test('the companion requires a Vibing worktree', () => {
+  assert.throws(() => createServer(), /requires a bound worktree/)
+})
 
 test('Vibing serves native Changes, Compare and History operations for the bound worktree', async t => {
   const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'vibing-git-test-'))
@@ -213,5 +211,24 @@ test('Vibing serves native Changes, Compare and History operations for the bound
   assert.match(
     fs.readFileSync(path.join(worktree, 'renamed.txt'), 'utf8'),
     /new line/
+  )
+
+  const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'vibing-git-remote-'))
+  t.after(() => fs.rmSync(remote, { recursive: true, force: true }))
+  execFileSync('git', ['init', '-q', '--bare', remote])
+  git('remote', 'add', 'origin', remote)
+  const published = await post('/api/git/operation', {
+    operation: 'publish-branch',
+    values: ['origin', 'main'],
+  })
+  assert.equal(published.status, 200)
+  assert.equal(
+    execFileSync('git', [
+      '-C',
+      remote,
+      'rev-parse',
+      'refs/heads/main',
+    ]).toString(),
+    git('rev-parse', 'HEAD').toString()
   )
 })

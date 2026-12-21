@@ -1,9 +1,7 @@
 # Desktop Plus fork
 
 Read [`docs/web-patches.md`](docs/web-patches.md) before changing the browser
-port or Space App Vibing integration. Read
-[`web-server/FORK-OVERLAY.md`](web-server/FORK-OVERLAY.md) when syncing upstream.
-Use its [Vibing maintenance policy](web-server/FORK-OVERLAY.md#vibing-maintenance-branch)
+port or Space App Vibing integration. Use the [Vibing maintenance policy](web-server/FORK-OVERLAY.md)
 for changes to the revision Vibing ships.
 
 - General browser workflows and compatibility helpers live under
@@ -16,8 +14,8 @@ for changes to the revision Vibing ships.
   browser application root.
 - Preserve behavior when reorganizing code. Keep authentication, Git mutation
   safeguards, listener cleanup, and preference keys intact.
-- Run the checks listed in the patch map, build with `NODE_ENV=production`, and
-  verify embedded and standalone behavior after renderer changes.
+- Run the workspace checks in the patch map. Use `NODE_ENV=production`
+  when generating a release bundle.
 - Never edit generated `web-server/public/` files. Refresh Vibing bundles from
   committed source and keep its fork pin and native archive consistent.
 

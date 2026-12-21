@@ -121,8 +121,6 @@ export const webRecentRepositoriesCountStorageKey = 'recent-repositories-count'
 export const webUncommittedChangesStrategyStorageKey =
   'uncommitted-changes-strategy'
 
-const webUpdateBranchStrategyStorageKey = 'update-branch-strategy'
-
 export const webHideWindowOnQuitStorageKey = 'hide-window-on-quit'
 
 export const webOptOutOfUsageTrackingStorageKey = 'opt-out-of-usage-tracking'
@@ -153,39 +151,7 @@ export const webEditorIntegrationStorageKey =
 export const webShellIntegrationStorageKey =
   'desktop-plus-web-shell-integration'
 
-export const webBranchDropdownWidthStorageKey = 'branch-dropdown-width'
-
-export const webPushPullButtonWidthStorageKey = 'push-pull-button-width'
-
-export const webWorktreeDropdownWidthStorageKey = 'worktree-dropdown-width'
-
 export const webSidebarWidth = { min: 220, max: 800, default: 480 }
-
-export const webToolbarButtonWidth = { min: 140, max: 620, default: 300 }
-
-function updateBranchStrategyStorageKey(repositoryPath: string) {
-  return `${webUpdateBranchStrategyStorageKey}:${repositoryPath}`
-}
-
-export function getStoredUpdateBranchStrategy(repositoryPath: string) {
-  return localStorage.getItem(
-    updateBranchStrategyStorageKey(repositoryPath)
-  ) === 'rebase'
-    ? 'rebase'
-    : 'merge'
-}
-
-export function setStoredUpdateBranchStrategy(
-  repositoryPath: string,
-  strategy: string
-) {
-  if (strategy === 'rebase')
-    localStorage.setItem(
-      updateBranchStrategyStorageKey(repositoryPath),
-      strategy
-    )
-  else localStorage.removeItem(updateBranchStrategyStorageKey(repositoryPath))
-}
 
 export function getStoredIntegrationSelection(
   key: string

@@ -2,7 +2,6 @@ const { rendererEntry, rendererSources } = require('./src/renderer-sources')
 const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
-const frontMatter = require('front-matter')
 const webpack = require('webpack')
 const webpackConfig = require('./webpack.config')
 const highlighterWebpackConfig = require('./highlighter-webpack.config')
@@ -12,13 +11,6 @@ const publicDir = path.join(root, 'public')
 const assetsDir = path.join(publicDir, 'assets')
 const desktopStaticDir = path.join(root, '..', 'app', 'static', 'common')
 const staticDir = path.join(publicDir, 'static')
-const vibingWorkspace = process.env.DESKTOP_PLUS_VIBING_WORKSPACE === '1'
-const standaloneStaticFiles = new Set([
-  'empty-no-repo.svg',
-  'welcome-illustration-left-bottom.svg',
-  'welcome-illustration-left-top.svg',
-  'welcome-illustration-right.svg',
-])
 const runtimeStaticFiles = [
   'admin-mentoring.svg',
   'code.svg',
@@ -26,7 +18,6 @@ const runtimeStaticFiles = [
   'empty-no-commit.svg',
   'empty-no-file-selected.svg',
   'empty-no-pull-requests.svg',
-  'empty-no-repo.svg',
   'ghd_dark.svg',
   'ghd_light.svg',
   'github-for-business.svg',
@@ -39,9 +30,6 @@ const runtimeStaticFiles = [
   'release-note-header-right.svg',
   'required-status-check.svg',
   'ufo-alert.svg',
-  'welcome-illustration-left-bottom.svg',
-  'welcome-illustration-left-top.svg',
-  'welcome-illustration-right.svg',
 ]
 const gemojiSourceDir = path.join(root, '..', 'gemoji', 'images', 'emoji')
 
@@ -107,39 +95,6 @@ function copyFile(source, destination) {
   fs.copyFileSync(source, destination)
 }
 
-function generateAvailableLicenses() {
-  const licenseSourceDir = path.join(desktopStaticDir, 'choosealicense.com')
-  const licenses = fs
-    .readdirSync(path.join(licenseSourceDir, '_licenses'))
-    .sort()
-    .map(file => {
-      const parsed = frontMatter(
-        fs.readFileSync(path.join(licenseSourceDir, '_licenses', file), 'utf8')
-      )
-      return {
-        name: parsed.attributes.nickname || parsed.attributes.title,
-        featured: parsed.attributes.featured || false,
-        hidden:
-          parsed.attributes.hidden === undefined || parsed.attributes.hidden,
-        body: `${parsed.body.trim()}\n`,
-      }
-    })
-    .filter(license => !license.hidden)
-  fs.writeFileSync(
-    path.join(staticDir, 'available-licenses.json'),
-    JSON.stringify(licenses)
-  )
-
-  const notice = `Desktop Plus uses licensing information provided by choosealicense.com.
-
-The bundle in available-licenses.json has been generated from a source list provided at https://github.com/github/choosealicense.com, which is made available under the below license:
-
-------------
-
-${fs.readFileSync(path.join(licenseSourceDir, 'LICENSE.md'), 'utf8')}`
-  fs.writeFileSync(path.join(staticDir, 'LICENSE.choosealicense.md'), notice)
-}
-
 function prepareRuntimeAssets() {
   const acknowledgementsPath = path.join(staticDir, 'licenses.json')
   const bundledAcknowledgementsPath = path.join(__dirname, 'licenses.json')
@@ -156,25 +111,7 @@ function prepareRuntimeAssets() {
   fs.rmSync(staticDir, { recursive: true, force: true })
   fs.mkdirSync(staticDir, { recursive: true })
   for (const file of runtimeStaticFiles)
-    if (!vibingWorkspace || !standaloneStaticFiles.has(file))
-      copyFile(path.join(desktopStaticDir, file), path.join(staticDir, file))
-
-  if (!vibingWorkspace) {
-    const gitignoreSource = path.join(desktopStaticDir, 'gitignore')
-    const gitignoreDestination = path.join(staticDir, 'gitignore')
-    for (const file of fs.readdirSync(gitignoreSource).sort()) {
-      if (!file.endsWith('.gitignore')) continue
-      copyFile(
-        path.join(gitignoreSource, file),
-        path.join(gitignoreDestination, file)
-      )
-    }
-    copyFile(
-      path.join(gitignoreSource, 'LICENSE'),
-      path.join(staticDir, 'LICENSE.gitignore')
-    )
-    generateAvailableLicenses()
-  }
+    copyFile(path.join(desktopStaticDir, file), path.join(staticDir, file))
   fs.writeFileSync(path.join(staticDir, 'licenses.json'), acknowledgements)
   copyDirectory(gemojiSourceDir, path.join(staticDir, 'emoji'))
   copyFile(
@@ -325,7 +262,7 @@ async function main() {
     channel,
     sha: gitSha(),
     platform: 'web',
-    ...(vibingWorkspace && { target: 'vibing-workspace' }),
+    target: 'vibing-workspace',
   })
 
   let environment = read('src/environment.js')

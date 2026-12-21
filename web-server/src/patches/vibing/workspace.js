@@ -18,7 +18,6 @@ const gitReads = new Set([
   '/api/gitignore',
   '/api/git/global-config-path',
   '/api/integrations',
-  '/api/repository/indicators',
 ])
 
 const gitActions = new Set([

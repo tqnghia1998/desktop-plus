@@ -4,16 +4,12 @@ import {
   WebDispatcher,
   WebGitClient,
   WebHistory,
-  WebHostingAccount,
   WebStash,
   WebPlatform,
   WebRepository,
   WebChangesFilter,
   WebGitOperation,
   WebOperationOptions,
-  WebRepositoryInitializationOptions,
-  WebCloneSetupPreview,
-  WebRepositoryInspection,
   WebGitConfigScope,
   WebCommitOptions,
   WebCommitTrailer,
@@ -29,7 +25,6 @@ import {
 } from './contracts'
 import { DiffSelection, DiffSelectionType } from '../../models/diff'
 import webEmoji from './emoji'
-import { TutorialStep } from '../../models/tutorial-step'
 
 const storageKey = 'desktop-plus-web-source-state'
 const historyPageSize = 100
@@ -137,16 +132,12 @@ function joinRepositoryPath(repository: string, file: string) {
 
 interface PersistedState {
   readonly repositories: ReadonlyArray<WebRepository>
-  readonly pinnedRepositoryPaths: ReadonlyArray<string>
   readonly selectedRepositoryPath: string | null
-  readonly hostingAccount: WebHostingAccount | null
   readonly changesFilter: WebChangesFilter
   readonly commitDrafts: Record<string, string>
   readonly commitTrailerTexts: Record<string, string>
   readonly commitOptions: Record<string, Partial<WebCommitOptions>>
   readonly commitSpellcheckEnabled: boolean
-  readonly tutorialRepositoryPath: string | null
-  readonly tutorialPaused: boolean
 }
 
 const defaultChangesFilter: WebChangesFilter = {
@@ -162,34 +153,6 @@ function repositoryName(path: string) {
   const trimmed = path.replace(/[\\/]+$/, '')
   const pieces = trimmed.split(/[\\/]/)
   return pieces[pieces.length - 1] || path
-}
-
-function getTutorialStep(
-  status: WebStatus,
-  branches: WebBranches,
-  history: ReadonlyArray<WebApplicationState['history'][number]>,
-  paused: boolean
-) {
-  if (paused) return TutorialStep.Paused
-  const currentBranch = branches.branch?.name || null
-  const defaultBranch = branches.defaultBranch || 'main'
-  const hasTutorialBranch = Boolean(
-    currentBranch &&
-      currentBranch !== defaultBranch &&
-      branches.branches?.some(
-        branch => branch.type !== 'Remote' && branch.name === currentBranch
-      )
-  )
-  if (!hasTutorialBranch) return TutorialStep.CreateBranch
-
-  const readmeChanged = status.workingDirectory.files.some(
-    file =>
-      file.path.toLowerCase() === 'readme.md' &&
-      file.status.kind !== 'Conflicted'
-  )
-  if (readmeChanged) return TutorialStep.MakeCommit
-  if (history.length < 2) return TutorialStep.EditFile
-  return TutorialStep.AllDone
 }
 
 function isWebWorktree(value: unknown): value is WebWorktree {
@@ -212,16 +175,6 @@ function hasStringPath(value: unknown): value is { path: string } {
     typeof value === 'object' &&
     value !== null &&
     typeof (value as { path: unknown }).path === 'string'
-  )
-}
-
-function isWebHostingAccount(value: unknown): value is WebHostingAccount {
-  if (typeof value !== 'object' || value === null) return false
-  const account = value as WebHostingAccount
-  return (
-    typeof account.credentialId === 'string' &&
-    typeof account.login === 'string' &&
-    typeof account.endpoint === 'string'
   )
 }
 
@@ -284,16 +237,12 @@ function loadPersistedState(): PersistedState {
   try {
     const value: {
       repositories?: unknown
-      pinnedRepositoryPaths?: unknown
       selectedRepositoryPath?: unknown
-      hostingAccount?: unknown
       changesFilter?: unknown
       commitDrafts?: unknown
       commitTrailerTexts?: unknown
       commitOptions?: unknown
       commitSpellcheckEnabled?: unknown
-      tutorialRepositoryPath?: unknown
-      tutorialPaused?: unknown
     } = JSON.parse(localStorage.getItem(storageKey) || '{}')
     const repositories = Array.isArray(value.repositories)
       ? value.repositories.filter(hasStringPath).map(repository => {
@@ -359,21 +308,12 @@ function loadPersistedState(): PersistedState {
           }
         })
       : []
-    const pinnedRepositoryPaths = Array.isArray(value.pinnedRepositoryPaths)
-      ? value.pinnedRepositoryPaths.filter(
-          (path): path is string => typeof path === 'string'
-        )
-      : []
     return {
       repositories,
-      pinnedRepositoryPaths,
       selectedRepositoryPath:
         typeof value.selectedRepositoryPath === 'string'
           ? value.selectedRepositoryPath
           : null,
-      hostingAccount: isWebHostingAccount(value.hostingAccount)
-        ? value.hostingAccount
-        : null,
       changesFilter: isWebChangesFilter(value.changesFilter)
         ? value.changesFilter
         : defaultChangesFilter,
@@ -384,28 +324,16 @@ function loadPersistedState(): PersistedState {
         typeof value.commitSpellcheckEnabled === 'boolean'
           ? value.commitSpellcheckEnabled
           : true,
-      tutorialRepositoryPath:
-        typeof value.tutorialRepositoryPath === 'string'
-          ? value.tutorialRepositoryPath
-          : null,
-      tutorialPaused:
-        typeof value.tutorialPaused === 'boolean'
-          ? value.tutorialPaused
-          : false,
     }
   } catch {
     return {
       repositories: [],
-      pinnedRepositoryPaths: [],
       selectedRepositoryPath: null,
-      hostingAccount: null,
       changesFilter: defaultChangesFilter,
       commitDrafts: {},
       commitTrailerTexts: {},
       commitOptions: {},
       commitSpellcheckEnabled: true,
-      tutorialRepositoryPath: null,
-      tutorialPaused: false,
     }
   }
 }
@@ -417,11 +345,7 @@ function initialState(): WebApplicationState {
   return {
     repositories: persisted.repositories,
     emoji: webEmoji,
-    repositorySetupOptions: null,
     selectedRepositoryInspection: null,
-    pinnedRepositoryPaths: persisted.pinnedRepositoryPaths.filter(path =>
-      persisted.repositories.some(repository => repository.path === path)
-    ),
     selectedRepositoryPath: persisted.selectedRepositoryPath,
     selectedFilePath: null,
     includedFiles: [],
@@ -449,13 +373,6 @@ function initialState(): WebApplicationState {
     commitToAmend: null,
     commitDialogRequest: 0,
     commitSpellcheckEnabled: persisted.commitSpellcheckEnabled,
-    tutorialRepositoryPath: persisted.tutorialRepositoryPath,
-    tutorialPaused: persisted.tutorialPaused,
-    currentTutorialStep: persisted.tutorialPaused
-      ? TutorialStep.Paused
-      : persisted.tutorialRepositoryPath
-      ? TutorialStep.CreateBranch
-      : TutorialStep.NotApplicable,
     historyFilterText: '',
     historyGraphMode: getStoredBoolean(historyGraphModeKey, false),
     historyGraphHiddenRefs: getStoredStringArray(historyGraphHiddenRefsKey, []),
@@ -487,7 +404,6 @@ function initialState(): WebApplicationState {
     selectedStashFilePath: null,
     stashDiff: null,
     gitIdentity: null,
-    hostingAccount: persisted.hostingAccount,
     loading: false,
     error: null,
     errorCode: null,
@@ -542,16 +458,12 @@ export function createWebApplicationStore(
   }
   const persistentKeys = new Set<keyof WebApplicationState>([
     'repositories',
-    'pinnedRepositoryPaths',
     'selectedRepositoryPath',
-    'hostingAccount',
     'changesFilter',
     'commitDraft',
     'commitTrailerText',
     'commitOptions',
     'commitSpellcheckEnabled',
-    'tutorialRepositoryPath',
-    'tutorialPaused',
   ])
   const update = (
     values: Partial<WebApplicationState>,
@@ -596,16 +508,12 @@ export function createWebApplicationStore(
     persisted = {
       ...persisted,
       repositories: state.repositories,
-      pinnedRepositoryPaths: state.pinnedRepositoryPaths,
       selectedRepositoryPath: state.selectedRepositoryPath,
-      hostingAccount: state.hostingAccount,
       changesFilter: state.changesFilter,
       commitDrafts,
       commitTrailerTexts,
       commitOptions,
       commitSpellcheckEnabled: state.commitSpellcheckEnabled,
-      tutorialRepositoryPath: state.tutorialRepositoryPath,
-      tutorialPaused: state.tutorialPaused,
     }
     if (options.debounce) {
       if (persistenceTimer !== null) window.clearTimeout(persistenceTimer)
@@ -830,16 +738,6 @@ export function createWebApplicationStore(
         state.selectedRepositoryPath !== path
       )
         return
-      const tutorialPath = state.tutorialRepositoryPath
-      const tutorialStep =
-        tutorialPath === path
-          ? getTutorialStep(
-              status,
-              branches,
-              history.commits,
-              state.tutorialPaused
-            )
-          : TutorialStep.NotApplicable
       const amendingCurrentRepository =
         state.selectedRepositoryPath === path && state.commitToAmend !== null
       const selectedFilePath =
@@ -924,7 +822,6 @@ export function createWebApplicationStore(
         status,
         branches,
         gitIdentity,
-        currentTutorialStep: tutorialStep,
         history: history.commits,
         historyGraphHiddenRefs:
           localStorage.getItem(historyGraphHiddenRefsKey) !== null
@@ -1032,75 +929,8 @@ export function createWebApplicationStore(
         update({ loading: false })
     }
   }
-  const refreshRepositoryIndicators = async () => {
-    const repositories = state.repositories.filter(
-      repository => repository.path !== state.selectedRepositoryPath
-    )
-    let nextRepository = 0
-    await Promise.all(
-      Array.from({ length: Math.min(3, repositories.length) }, async () => {
-        while (nextRepository < repositories.length) {
-          const repository = repositories[nextRepository++]
-          try {
-            const indicators = await git.getRepositoryIndicators(
-              repository.path
-            )
-            update(
-              {
-                repositories: state.repositories.map(candidate =>
-                  candidate.path === repository.path
-                    ? {
-                        ...candidate,
-                        ...indicators,
-                        defaultBranch:
-                          candidate.defaultBranch ||
-                          indicators.defaultBranch ||
-                          null,
-                      }
-                    : candidate
-                ),
-              },
-              { persist: false }
-            )
-          } catch {}
-        }
-      })
-    )
-  }
 
   const dispatcher: WebDispatcher = {
-    async loadRepositorySetupOptions() {
-      try {
-        update({
-          repositorySetupOptions: await git.getRepositorySetupOptions(),
-        })
-      } catch (error) {
-        fail(error, () => dispatcher.loadRepositorySetupOptions())
-      }
-    },
-
-    async previewRepositoryInitialization(options) {
-      try {
-        return await git.previewRepositoryInitialization(options)
-      } catch (error) {
-        fail(error, async () => {
-          await dispatcher.previewRepositoryInitialization(options)
-        })
-        throw error
-      }
-    },
-
-    async previewCloneRepository(url, path): Promise<WebCloneSetupPreview> {
-      try {
-        return await git.previewCloneRepository(url, path)
-      } catch (error) {
-        fail(error, async () => {
-          await dispatcher.previewCloneRepository(url, path)
-        })
-        throw error
-      }
-    },
-
     async inspectRepository(path) {
       return git.inspectRepository(path)
     },
@@ -1118,106 +948,6 @@ export function createWebApplicationStore(
         }
       }
       await action()
-    },
-
-    async addRepository(path) {
-      const inspection = await git.inspectRepository(path)
-      if (inspection.kind !== 'regular') {
-        const messages: Record<WebRepositoryInspection['kind'], string> = {
-          regular: '',
-          bare: 'Bare repositories are not currently supported.',
-          missing: 'The selected path is not a Git repository.',
-          unsafe:
-            'The Git repository is potentially unsafe. Trust it before adding it.',
-        }
-        throw new Error(messages[inspection.kind])
-      }
-      const repositoryPath = inspection.repositoryPath
-      const existing = state.repositories.find(
-        repository =>
-          repository.path === repositoryPath ||
-          repository.path === inspection.path
-      )
-      const repositories = existing
-        ? state.repositories.map(repository =>
-            repository.path === repositoryPath ||
-            repository.path === inspection.path
-              ? {
-                  ...repository,
-                  path: repositoryPath,
-                  name: repositoryName(repositoryPath),
-                  lastOpenedAt: Date.now(),
-                }
-              : repository
-          )
-        : [
-            ...state.repositories,
-            {
-              path: repositoryPath,
-              name: repositoryName(repositoryPath),
-              lastOpenedAt: Date.now(),
-              defaultBranch: null,
-              currentBranch: null,
-            },
-          ]
-      update({
-        repositories,
-        selectedRepositoryPath: repositoryPath,
-        selectedRepositoryInspection: inspection,
-        status: null,
-        branches: null,
-        history: [],
-        historyRewriteUndo: null,
-        cherryPickUndo: null,
-        hasMoreHistory: false,
-        selectedHistoryCommitSHA: null,
-        historyCommitDetails: null,
-        selectedHistoryFilePath: null,
-        historyDiff: null,
-        historyInspectionLoading: false,
-        comparison: null,
-        comparisonLoading: false,
-        selectedFilePath: null,
-        includedFiles: [],
-        fileSelections: new Map(),
-        partialFilePatches: new Map(),
-        diff: null,
-        inspectedStash: null,
-        stashFiles: [],
-        selectedStashFilePath: null,
-        stashDiff: null,
-      })
-      await refreshRepository(repositoryPath)
-    },
-
-    async addRepositoryWithWorktrees(path) {
-      await dispatcher.addRepository(path)
-      // refreshRepository stored the worktree family (main worktree first) on
-      // the selected repository; surface every member as its own repository so
-      // the picker can switch between them. The selected path must not change.
-      const worktrees = state.repositories.find(
-        repository => repository.path === state.selectedRepositoryPath
-      )?.worktrees
-      if (!worktrees?.length) return
-      const known = new Set(
-        state.repositories.map(repository => repository.path)
-      )
-      const missing = worktrees.filter(
-        worktree => worktree.path && !known.has(worktree.path)
-      )
-      if (!missing.length) return
-      update({
-        repositories: [
-          ...state.repositories,
-          ...missing.map(worktree => ({
-            path: worktree.path,
-            name: repositoryName(worktree.path),
-            lastOpenedAt: 0,
-            defaultBranch: null,
-            currentBranch: null,
-          })),
-        ],
-      })
     },
 
     async relocateRepository(oldPath, newPath) {
@@ -1246,9 +976,6 @@ export function createWebApplicationStore(
       )
       update({
         repositories,
-        pinnedRepositoryPaths: state.pinnedRepositoryPaths.map(path =>
-          path === oldPath ? nextPath : path
-        ),
         selectedRepositoryPath:
           state.selectedRepositoryPath === oldPath
             ? nextPath
@@ -1256,178 +983,6 @@ export function createWebApplicationStore(
         selectedRepositoryInspection: inspection,
       })
       await refreshRepository(nextPath)
-    },
-
-    async chooseRepository() {
-      const path = await dispatcher.chooseDirectory()
-      if (path) await dispatcher.addRepository(path)
-    },
-
-    async chooseDirectory() {
-      try {
-        return await platform.chooseDirectory()
-      } catch (error) {
-        fail(error, () => dispatcher.chooseDirectory().then(() => undefined))
-        return null
-      }
-    },
-
-    async cloneRepository(url, path, branch) {
-      const action = async () => {
-        begin()
-        try {
-          const result = await executeTrackedOperation(path, 'clone', {
-            url,
-            ...(branch ? { branch } : {}),
-          })
-          if (!result) return
-          await dispatcher.addRepository(path)
-        } catch (error) {
-          fail(error, action)
-        } finally {
-          update({ loading: false })
-        }
-      }
-      await action()
-    },
-
-    async initializeRepository(options: WebRepositoryInitializationOptions) {
-      const action = async () => {
-        begin()
-        try {
-          const result = await executeTrackedOperation(
-            options.parentPath,
-            'init',
-            {
-              name: options.name,
-              parentPath: options.parentPath,
-              description: options.description,
-              createReadme: options.createReadme,
-              gitignore: options.gitignore,
-              license: options.license,
-              initialCommit: options.initialCommit,
-              ...(options.initialBranch
-                ? { initialBranch: options.initialBranch }
-                : {}),
-            }
-          )
-          if (!result) return
-          const repositoryPath = result.repositoryPath
-          if (!repositoryPath) {
-            throw new Error(
-              'The companion did not return the created repository path.'
-            )
-          }
-          await dispatcher.addRepository(repositoryPath)
-        } catch (error) {
-          fail(error, action)
-        } finally {
-          update({ loading: false })
-        }
-      }
-      await action()
-    },
-
-    async createTutorialRepository(parentPath) {
-      const action = async () => {
-        begin()
-        try {
-          const setup = await git.getRepositorySetupOptions()
-          const effectiveParentPath =
-            parentPath.trim() || setup.defaultParentPath
-          let name = 'desktop-tutorial'
-          for (let suffix = 1; suffix <= 20; suffix++) {
-            const preview = await git.previewRepositoryInitialization({
-              name,
-              parentPath: effectiveParentPath,
-              createReadme: true,
-            })
-            if (preview.canCreate) break
-            name = `desktop-tutorial-${suffix + 1}`
-          }
-          const result = await executeTrackedOperation(
-            effectiveParentPath,
-            'init',
-            {
-              name,
-              parentPath: effectiveParentPath,
-              description: 'Learn Git with Desktop Plus.',
-              createReadme: true,
-              gitignore: null,
-              license: null,
-              initialCommit: true,
-              initialBranch: 'main',
-            }
-          )
-          if (!result) return
-          if (!result.repositoryPath)
-            throw new Error(
-              'The companion did not return the tutorial repository path.'
-            )
-          const repositoryPath = result.repositoryPath
-          const inspection = await git.inspectRepository(repositoryPath)
-          if (inspection.kind !== 'regular')
-            throw new Error('The tutorial repository could not be opened.')
-          const now = Date.now()
-          update({
-            repositories: [
-              ...state.repositories.filter(
-                repository => repository.path !== repositoryPath
-              ),
-              {
-                path: repositoryPath,
-                name: repositoryName(repositoryPath),
-                lastOpenedAt: now,
-                defaultBranch: 'main',
-                currentBranch: 'main',
-                isTutorialRepository: true,
-              },
-            ],
-            selectedRepositoryPath: repositoryPath,
-            selectedRepositoryInspection: inspection,
-            tutorialRepositoryPath: repositoryPath,
-            tutorialPaused: false,
-            currentTutorialStep: TutorialStep.CreateBranch,
-          })
-          await refreshRepository(repositoryPath)
-        } catch (error) {
-          fail(error, action)
-        } finally {
-          update({ loading: false })
-        }
-      }
-      await action()
-    },
-
-    async resumeTutorial() {
-      const path = state.tutorialRepositoryPath
-      if (!path) throw new Error('No tutorial repository is available.')
-      update({
-        tutorialPaused: false,
-        selectedRepositoryPath: path,
-        selectedRepositoryInspection: null,
-      })
-    },
-
-    async pauseTutorial() {
-      if (!state.tutorialRepositoryPath) return
-      update({
-        tutorialPaused: true,
-        currentTutorialStep: TutorialStep.Paused,
-        selectedRepositoryPath: null,
-        selectedRepositoryInspection: null,
-        status: null,
-        branches: null,
-        history: [],
-        hasMoreHistory: false,
-        selectedFilePath: null,
-        diff: null,
-        historyCommitDetails: null,
-        historyDiff: null,
-        inspectedStash: null,
-        stashFiles: [],
-        stashDiff: null,
-      })
     },
 
     async selectRepository(path) {
@@ -1530,13 +1085,6 @@ export function createWebApplicationStore(
       }
     },
 
-    toggleRepositoryPinned(path) {
-      const pinnedRepositoryPaths = state.pinnedRepositoryPaths.includes(path)
-        ? state.pinnedRepositoryPaths.filter(candidate => candidate !== path)
-        : [...state.pinnedRepositoryPaths, path]
-      update({ pinnedRepositoryPaths })
-    },
-
     setCommitDraft(message) {
       update({ commitDraft: message }, { debounce: true })
     },
@@ -1614,61 +1162,6 @@ export function createWebApplicationStore(
 
     setCommitSpellcheckEnabled(enabled) {
       update({ commitSpellcheckEnabled: enabled })
-    },
-
-    async setRepositoryDefaultBranch(branch) {
-      const path = selectedPath()
-      if (branch !== null) {
-        const availableBranch = state.branches?.branches?.find(
-          candidate => candidate.type !== 'Remote' && candidate.name === branch
-        )
-        if (!availableBranch)
-          throw new Error(`The branch '${branch}' does not exist locally.`)
-      }
-      update({
-        repositories: state.repositories.map(repository =>
-          repository.path === path
-            ? { ...repository, defaultBranch: branch }
-            : repository
-        ),
-      })
-    },
-
-    setRepositoryAlias(alias) {
-      const path = selectedPath()
-      const normalized = alias.trim()
-      update({
-        repositories: state.repositories.map(repository =>
-          repository.path === path
-            ? { ...repository, alias: normalized || null }
-            : repository
-        ),
-      })
-    },
-
-    setRepositoryGroup(group) {
-      const path = selectedPath()
-      const normalized = group?.trim() || null
-      update({
-        repositories: state.repositories.map(repository =>
-          repository.path === path
-            ? { ...repository, group: normalized }
-            : repository
-        ),
-      })
-    },
-
-    renameRepositoryGroup(group, nextGroup) {
-      const normalizedGroup = group.trim()
-      const normalizedNextGroup = nextGroup?.trim() || null
-      if (!normalizedGroup) return
-      update({
-        repositories: state.repositories.map(repository =>
-          repository.group === normalizedGroup
-            ? { ...repository, group: normalizedNextGroup }
-            : repository
-        ),
-      })
     },
 
     async selectFile(file) {
@@ -2489,19 +1982,14 @@ export function createWebApplicationStore(
       const repositories = state.repositories.filter(
         repository => repository.path !== path
       )
-      const pinnedRepositoryPaths = state.pinnedRepositoryPaths.filter(
-        repositoryPath => repositoryPath !== path
-      )
       const selectedRepositoryPath =
         state.selectedRepositoryPath === path
           ? removingListedRepository
             ? repositories[0]?.path || null
             : null
           : state.selectedRepositoryPath
-      const removingTutorial = state.tutorialRepositoryPath === path
       update({
         repositories,
-        pinnedRepositoryPaths,
         selectedRepositoryPath,
         status: null,
         branches: null,
@@ -2525,13 +2013,6 @@ export function createWebApplicationStore(
         operationTask: null,
         configLockScope: null,
         canRetry: false,
-        tutorialRepositoryPath: removingTutorial
-          ? null
-          : state.tutorialRepositoryPath,
-        tutorialPaused: removingTutorial ? false : state.tutorialPaused,
-        currentTutorialStep: removingTutorial
-          ? TutorialStep.NotApplicable
-          : state.currentTutorialStep,
       })
       if (selectedRepositoryPath && selectedRepositoryPath !== path)
         void dispatcher.selectRepository(selectedRepositoryPath)
@@ -2552,68 +2033,6 @@ export function createWebApplicationStore(
       await action()
     },
 
-    async pullAllRepositories() {
-      const repositories = [...state.repositories]
-      const action = async () => {
-        begin()
-        try {
-          for (const repository of repositories) {
-            const inspection = await git.inspectRepository(repository.path)
-            if (inspection.kind !== 'regular') continue
-            const result = await executeTrackedOperation(
-              inspection.path,
-              'pull',
-              {
-                pullStrategy: 'merge',
-              }
-            )
-            if (!result) return
-          }
-          if (state.selectedRepositoryPath)
-            await refreshRepository(state.selectedRepositoryPath)
-        } catch (error) {
-          fail(error, action)
-        } finally {
-          update({ loading: false })
-        }
-      }
-      await action()
-    },
-
-    async pullRepositoryGroup(group) {
-      const repositories = state.repositories.filter(
-        repository => (repository.group || null) === group
-      )
-      const action = async () => {
-        begin()
-        try {
-          for (const repository of repositories) {
-            const inspection = await git.inspectRepository(repository.path)
-            if (inspection.kind !== 'regular') continue
-            const result = await executeTrackedOperation(
-              inspection.path,
-              'pull',
-              {
-                pullStrategy: 'merge',
-              }
-            )
-            if (!result) return
-          }
-          if (state.selectedRepositoryPath)
-            await refreshRepository(state.selectedRepositoryPath)
-        } catch (error) {
-          fail(error, action)
-        } finally {
-          update({ loading: false })
-        }
-      }
-      await action()
-    },
-
-    async refreshRepositoryIndicators() {
-      await refreshRepositoryIndicators()
-    },
-
     dismissError() {
       retryLastAction = null
       update({
@@ -2630,10 +2049,6 @@ export function createWebApplicationStore(
 
     openExternal(url) {
       platform.openExternal(url)
-    },
-
-    openRepositoryInNewWindow(path) {
-      platform.openRepositoryInNewWindow(path)
     },
 
     async retryLastAction() {

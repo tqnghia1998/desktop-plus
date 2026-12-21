@@ -4,7 +4,7 @@
 // ships inside server-bundle/scripts and spawns directly.
 //
 // Usage: node scripts/bundle-desktop-plus-web.mjs [output-dir]
-// Run `DESKTOP_PLUS_VIBING_WORKSPACE=1 npm run build:web` first.
+// Run `npm run build:web` first.
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -34,9 +34,7 @@ const manifest = JSON.parse(
   fs.readFileSync(path.join(publicDir, 'build-manifest.json'), 'utf8')
 )
 if (manifest.target !== 'vibing-workspace') {
-  throw new Error(
-    'Build the renderer with DESKTOP_PLUS_VIBING_WORKSPACE=1 before bundling'
-  )
+  throw new Error('Build the Vibing workspace renderer before bundling')
 }
 if (!/^[0-9a-f]{40}$/i.test(manifest.sha)) {
   throw new Error('Build the renderer with BUILD_SHA set to the fork commit')
@@ -124,7 +122,6 @@ async function walk(file) {
     undefined,
     {
       compress: {
-        global_defs: { 'process.env.DESKTOP_PLUS_VIBING_WORKSPACE': '1' },
         passes: 2,
         toplevel: true,
       },

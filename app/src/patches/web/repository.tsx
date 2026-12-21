@@ -1,10 +1,8 @@
 import * as React from 'react'
-import { NoRepositoriesView } from '../../ui/no-repositories/no-repositories-view'
 import { MissingRepository } from '../../ui/missing-repository'
 import { AppContents, FocusedAppChrome } from '../../ui/app-chrome'
 import { DialogStackContext } from '../../ui/dialog/dialog'
 import { ApplicationTheme } from '../../ui/lib/application-theme'
-import { TutorialPanel } from '../../ui/tutorial'
 import { ConflictsDialog } from '../../ui/multi-commit-operation/dialog/conflicts-dialog'
 import { ConfirmAbortDialog } from '../../ui/multi-commit-operation/dialog/confirm-abort-dialog'
 import { ConflictsFoundBanner } from '../../ui/banners/conflicts-found-banner'
@@ -23,12 +21,11 @@ import {
   WebDispatcher,
   WebIntegrationSelection,
 } from './contracts'
-import { TutorialStep } from '../../models/tutorial-step'
 import { RepoRulesInfo } from '../../models/repo-rules'
 import { RepositorySectionTab } from '../../lib/app-state'
 import { MultiCommitOperationKind } from '../../models/multi-commit-operation'
 import { ManualConflictResolution } from '../../models/manual-conflict-resolution'
-import { WebDiffPresentationPreferences, webSidebarWidth } from './preferences'
+import { webSidebarWidth } from './preferences'
 import {
   getDesktopRepository,
   WebStashAction,
@@ -59,75 +56,6 @@ export function DesktopAppChrome(props: {
     >
       <AppContents>{props.children}</AppContents>
     </FocusedAppChrome>
-  )
-}
-
-export function DesktopHome(props: {
-  readonly dispatcher: WebDispatcher
-  readonly onOpenRepositoryDialog: () => void
-  readonly onOpenCloneDialog: (url?: string) => void
-  readonly onOpenInitDialog: () => void
-  readonly diffPreferences: WebDiffPresentationPreferences
-}) {
-  return (
-    <DesktopAppChrome
-      diffFontFamily={props.diffPreferences.diffFontFamily}
-      diffFontSize={props.diffPreferences.diffFontSize}
-      tabSize={props.diffPreferences.tabSize}
-      theme={props.diffPreferences.theme}
-    >
-      <NoRepositoriesView
-        accounts={[]}
-        apiRepositories={new Map()}
-        onAdd={props.onOpenRepositoryDialog}
-        onClone={props.onOpenCloneDialog}
-        onCreate={props.onOpenInitDialog}
-        onCreateTutorialRepository={() => undefined}
-        onRefreshRepositories={() => undefined}
-        onResumeTutorialRepository={() => undefined}
-        tutorialPaused={false}
-      />
-    </DesktopAppChrome>
-  )
-}
-
-function DesktopTutorialPanel(props: {
-  readonly state: WebApplicationState
-  readonly dispatcher: WebDispatcher
-  readonly editorIntegration: WebIntegrationSelection
-}) {
-  const path = props.state.tutorialRepositoryPath
-  if (
-    !path ||
-    props.state.currentTutorialStep === TutorialStep.NotApplicable ||
-    props.state.currentTutorialStep === TutorialStep.Paused
-  )
-    return null
-  const repository = getDesktopRepository(path)
-  const readmePath = `${path.replace(/[\\/]+$/, '')}/README.md`
-  const resolvedExternalEditor =
-    props.editorIntegration.name || props.editorIntegration.custom?.path || null
-  const desktopDispatcher = {
-    createPullRequest: () => undefined,
-    markPullRequestTutorialStepAsComplete: () => undefined,
-    openInExternalEditor: () =>
-      props.dispatcher.openIntegration(
-        'editor',
-        readmePath,
-        props.editorIntegration
-      ),
-    showPopup: () => Promise.resolve(),
-    skipPickEditorTutorialStep: () => undefined,
-  } as unknown as Dispatcher
-
-  return (
-    <TutorialPanel
-      currentTutorialStep={props.state.currentTutorialStep}
-      dispatcher={desktopDispatcher}
-      onExitTutorial={() => void props.dispatcher.pauseTutorial()}
-      repository={repository}
-      resolvedExternalEditor={resolvedExternalEditor}
-    />
   )
 }
 
@@ -413,13 +341,6 @@ export function DesktopRepositoryView(props: {
           min: webSidebarWidth.min,
           value: props.sidebarWidth,
         }}
-        tutorial={
-          <DesktopTutorialPanel
-            dispatcher={props.dispatcher}
-            editorIntegration={props.editorIntegration}
-            state={props.state}
-          />
-        }
       />
       {props.state.historyRewriteUndo && historyRewrite
         ? renderBanner(

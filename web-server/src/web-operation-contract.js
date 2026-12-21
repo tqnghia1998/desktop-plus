@@ -54,8 +54,6 @@ const operations = Object.freeze([
   'finish-merge',
   'discard-patch',
   'lfs-install',
-  'init',
-  'clone',
   'commit',
 ])
 

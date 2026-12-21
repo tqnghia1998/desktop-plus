@@ -63,25 +63,3 @@ export function useHostRefresh(
     return () => window.removeEventListener('message', refreshFromHost)
   }, [requestHostRefresh])
 }
-
-export function useRepositoryQuery(
-  dispatcher: WebDispatcher,
-  selectedRepositoryPath: string | null,
-  enabled = true
-) {
-  const openedRepositoryQuery = React.useRef<string | null>(null)
-  React.useEffect(() => {
-    if (!enabled) return
-    const requestedPath = new URLSearchParams(window.location.search).get(
-      'repository'
-    )
-    if (
-      requestedPath &&
-      openedRepositoryQuery.current !== requestedPath &&
-      requestedPath !== selectedRepositoryPath
-    ) {
-      openedRepositoryQuery.current = requestedPath
-      void dispatcher.addRepositoryWithWorktrees(requestedPath)
-    }
-  }, [dispatcher, enabled, selectedRepositoryPath])
-}

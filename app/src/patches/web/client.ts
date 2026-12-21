@@ -11,12 +11,7 @@ import {
   WebOperationOptions,
   WebOperationResult,
   WebOperationTask,
-  WebRepositoryInitializationOptions,
-  WebRepositorySetupOptions,
-  WebRepositorySetupPreview,
-  WebCloneSetupPreview,
   WebRepositoryInspection,
-  WebRepositoryIndicators,
   WebGitIdentity,
   WebGitConfigScope,
   WebRepositoryDeleteMode,
@@ -29,23 +24,6 @@ function repositoryQuery(path: string, values: Record<string, string> = {}) {
 }
 
 export const webGitClient: WebGitClient = {
-  getRepositorySetupOptions(): Promise<WebRepositorySetupOptions> {
-    return request('/api/repository-setup/options')
-  },
-
-  previewRepositoryInitialization(
-    options: Pick<
-      WebRepositoryInitializationOptions,
-      'name' | 'parentPath' | 'createReadme'
-    >
-  ): Promise<WebRepositorySetupPreview> {
-    return postJSON('/api/repository-setup/preview', options)
-  },
-
-  previewCloneRepository(url, path): Promise<WebCloneSetupPreview> {
-    return postJSON('/api/repository-setup/clone-preview', { url, path })
-  },
-
   inspectRepository(path): Promise<WebRepositoryInspection> {
     return postJSON('/api/repository/inspect', { path })
   },
@@ -68,10 +46,6 @@ export const webGitClient: WebGitClient = {
         ...(includeRemoteTags ? { remoteTags: '1' } : {}),
       })}`
     )
-  },
-
-  getRepositoryIndicators(path): Promise<WebRepositoryIndicators> {
-    return request(`/api/repository/indicators${repositoryQuery(path)}`)
   },
 
   getHistory(path, limit, skip, query, all = false): Promise<WebHistory> {

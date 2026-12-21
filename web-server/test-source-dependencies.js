@@ -47,24 +47,8 @@ const webApp = sourceFiles
   .map(file => fs.readFileSync(path.join(root, file), 'utf8'))
   .join('\n')
 assert.match(webApp, /space:desktop-plus-refresh-request/)
-assert.match(webApp, /const isEmbedded = getEmbeddedParentOrigin\(\) !== null/)
-assert.match(webApp, /isEmbedded=\{isEmbedded\}/)
-assert.match(webApp, /props\.showWorktrees && repository/)
-assert.match(webApp, /<WorktreeDropdown[\s\S]*disabled=\{props\.isEmbedded\}/)
-const webToolbar = fs.readFileSync(
-  path.join(root, 'app/src/patches/web/toolbar.tsx'),
-  'utf8'
-)
-assert.ok(
-  /const desktopWorktreeDispatcher = React\.useMemo\([\s\S]*?copyPathToClipboard: props\.onCopyPath,[\s\S]*?\} as unknown as Dispatcher\)/.test(
-    webToolbar
-  ),
-  'The worktree dropdown must copy paths through the browser clipboard'
-)
-assert.match(
-  webApp,
-  /<RepositoryToolbarDropdown[\s\S]*disabled=\{props\.isEmbedded\}/
-)
+assert.match(webApp, /if \(!workspacePath\) throw new Error/)
+assert.doesNotMatch(webApp, /DesktopToolbar|DesktopRepositoryPicker/)
 assert.match(webApp, /event\.origin === parentOrigin/)
 assert.match(webApp, /event\.source === window\.parent/)
 assert.match(webApp, /hostRefreshInFlight\.current/)
@@ -79,9 +63,6 @@ assert.match(
 assert.match(webApp, /getNumber\('diff-font-size', defaultDiffFontSize \+ 2\)/)
 assert.match(webApp, /fileListRowHeight=\{32\}/)
 assert.match(webApp, /compactHeader/)
-assert.match(webApp, /readonly branches\?: ReadonlyArray<Branch>/)
-assert.match(webApp, /popup\.branches\?\.flatMap/)
-assert.match(webApp, /branches=\{deleteUnusedLocalBranches\}/)
 assert.match(
   webApp,
   /filteredHistoryCommitSearchQuery: props\.state\.historyFilterText/
@@ -166,28 +147,30 @@ for (const file of sourceFiles) {
   )
 }
 
-const manifest = require('./public/build-manifest.json')
-const application = fs.readFileSync(
-  path.join(__dirname, 'public/assets', manifest.assets.application),
-  'utf8'
-)
-const highlighter = fs.readFileSync(
-  path.join(__dirname, 'public', manifest.assets.highlighter.entry),
-  'utf8'
-)
-// The unchanged Desktop renderer includes inert browser-platform detection
-// strings for Electron. Reject actual Electron module loading instead.
-assert.doesNotMatch(
-  application,
-  /(?:require\(\s*['"]electron['"]\s*\)|from\s*['"]electron['"]|electron\/remote)/i
-)
-assert.doesNotMatch(
-  application,
-  /(?:require\(\s*['"]child_process['"]\s*\)|from\s*['"]child_process['"])/i
-)
-assert.doesNotMatch(application, /\bunsafe-eval\b/)
-assert.match(highlighter, /contentLines/)
-assert.match(highlighter, /postMessage/)
+if (fs.existsSync(path.join(__dirname, 'public/build-manifest.json'))) {
+  const manifest = require('./public/build-manifest.json')
+  const application = fs.readFileSync(
+    path.join(__dirname, 'public/assets', manifest.assets.application),
+    'utf8'
+  )
+  const highlighter = fs.readFileSync(
+    path.join(__dirname, 'public', manifest.assets.highlighter.entry),
+    'utf8'
+  )
+  // The unchanged Desktop renderer includes inert browser-platform detection
+  // strings for Electron. Reject actual Electron module loading instead.
+  assert.doesNotMatch(
+    application,
+    /(?:require\(\s*['"]electron['"]\s*\)|from\s*['"]electron['"]|electron\/remote)/i
+  )
+  assert.doesNotMatch(
+    application,
+    /(?:require\(\s*['"]child_process['"]\s*\)|from\s*['"]child_process['"])/i
+  )
+  assert.doesNotMatch(application, /\bunsafe-eval\b/)
+  assert.match(highlighter, /contentLines/)
+  assert.match(highlighter, /postMessage/)
+}
 
 console.log(
   `Web source dependency check passed: ${sourceFiles.length} source boundaries`

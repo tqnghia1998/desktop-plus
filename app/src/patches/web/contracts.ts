@@ -1,6 +1,5 @@
 import type { DiffSelection } from '../../models/diff'
 import type { Emoji } from '../../lib/emoji'
-import type { TutorialStep } from '../../models/tutorial-step'
 
 export interface WebRepository {
   readonly path: string
@@ -119,18 +118,6 @@ export interface WebBranches {
   } | null
 }
 
-export interface WebRepositoryIndicators {
-  readonly currentBranch: string | null
-  readonly defaultBranch: string | null
-  readonly changedFilesCount: number
-  readonly aheadBehind: {
-    readonly ahead: number
-    readonly behind: number
-  } | null
-  readonly remoteURL: string | null
-  readonly remoteWebURL: string | null
-}
-
 export interface WebRemote {
   readonly name: string
   readonly url: string
@@ -215,21 +202,6 @@ export interface WebCommitDetails {
   >
   readonly linesAdded: number
   readonly linesDeleted: number
-}
-
-export interface WebCloneSetupPreview {
-  readonly repositoryURL: string
-  readonly destinationPath: string
-  readonly repositoryName: string
-  readonly canClone: boolean
-  readonly warnings: ReadonlyArray<{
-    readonly code:
-      | 'invalid-url'
-      | 'invalid-path'
-      | 'existing-file'
-      | 'destination-not-empty'
-    readonly message: string
-  }>
 }
 
 export interface WebDiff {
@@ -404,8 +376,6 @@ export const webOperationNames = [
   'finish-merge',
   'discard-patch',
   'lfs-install',
-  'init',
-  'clone',
   'commit',
 ] as const
 
@@ -464,51 +434,6 @@ export interface WebOperationResult {
   }
 }
 
-export interface WebRepositoryInitializationOptions {
-  readonly name: string
-  readonly parentPath: string
-  readonly description: string
-  readonly initialBranch?: string
-  readonly createReadme: boolean
-  readonly gitignore: string | null
-  readonly license: string | null
-  readonly initialCommit: boolean
-}
-
-export interface WebRepositorySetupOptions {
-  readonly defaultParentPath: string
-  readonly gitignoreNames: ReadonlyArray<string>
-  readonly licenses: ReadonlyArray<{
-    readonly name: string
-    readonly featured: boolean
-  }>
-}
-
-export interface WebRepositorySetupPreview {
-  readonly repositoryPath: string
-  readonly repositoryName: string
-  readonly canCreate: boolean
-  readonly readmeExists: boolean
-  readonly isRepository: boolean
-  readonly isSubfolderOfRepository: boolean
-  readonly warnings: ReadonlyArray<{
-    readonly code:
-      | 'invalid-path'
-      | 'existing-repository'
-      | 'subfolder-of-repository'
-      | 'readme-overwrite'
-    readonly message: string
-  }>
-}
-
-export interface WebHostingAccount {
-  readonly credentialId: string
-  readonly login: string
-  readonly name: string
-  readonly endpoint: string
-  readonly provider?: 'github' | 'gitlab'
-}
-
 export interface WebCustomIntegration {
   readonly path: string
   readonly arguments: string
@@ -522,9 +447,7 @@ export interface WebIntegrationSelection {
 export interface WebApplicationState {
   readonly repositories: ReadonlyArray<WebRepository>
   readonly emoji: Map<string, Emoji>
-  readonly repositorySetupOptions: WebRepositorySetupOptions | null
   readonly selectedRepositoryInspection: WebRepositoryInspection | null
-  readonly pinnedRepositoryPaths: ReadonlyArray<string>
   readonly selectedRepositoryPath: string | null
   readonly selectedFilePath: string | null
   readonly includedFiles: ReadonlyArray<string>
@@ -538,9 +461,6 @@ export interface WebApplicationState {
   readonly commitToAmend: WebCommit | null
   readonly commitDialogRequest: number
   readonly commitSpellcheckEnabled: boolean
-  readonly tutorialRepositoryPath: string | null
-  readonly tutorialPaused: boolean
-  readonly currentTutorialStep: TutorialStep
   readonly historyFilterText: string
   readonly historyGraphMode: boolean
   readonly historyGraphHiddenRefs: ReadonlyArray<string>
@@ -568,7 +488,6 @@ export interface WebApplicationState {
   readonly stashFiles: ReadonlyArray<WebFile>
   readonly selectedStashFilePath: string | null
   readonly stashDiff: WebDiff | null
-  readonly hostingAccount: WebHostingAccount | null
   readonly loading: boolean
   readonly error: string | null
   readonly errorCode: string | null
@@ -586,42 +505,11 @@ export interface WebApplicationStore {
 }
 
 export interface WebDispatcher {
-  loadRepositorySetupOptions(): Promise<void>
-  previewRepositoryInitialization(
-    options: Pick<
-      WebRepositoryInitializationOptions,
-      'name' | 'parentPath' | 'createReadme'
-    >
-  ): Promise<WebRepositorySetupPreview>
-  previewCloneRepository(
-    url: string,
-    path: string
-  ): Promise<WebCloneSetupPreview>
   inspectRepository(path: string): Promise<WebRepositoryInspection>
   trustRepository(path: string): Promise<void>
-  addRepository(path: string): Promise<void>
-  /** Adds the repository plus any sibling worktrees so the picker lists the
-   * whole worktree family without selecting the siblings. */
-  addRepositoryWithWorktrees(path: string): Promise<void>
-  chooseRepository(): Promise<void>
-  cloneRepository(url: string, path: string, branch?: string): Promise<void>
-  initializeRepository(
-    options: WebRepositoryInitializationOptions
-  ): Promise<void>
-  chooseDirectory(): Promise<string | null>
-  createTutorialRepository(parentPath: string): Promise<void>
-  resumeTutorial(): Promise<void>
-  pauseTutorial(): Promise<void>
   selectRepository(path: string): Promise<void>
-  toggleRepositoryPinned(path: string): void
-  setRepositoryDefaultBranch(branch: string | null): Promise<void>
-  setRepositoryAlias(alias: string): void
-  setRepositoryGroup(group: string | null): void
-  renameRepositoryGroup(group: string, nextGroup: string | null): void
   relocateRepository(oldPath: string, newPath: string): Promise<void>
-  refreshRepositoryIndicators(): Promise<void>
   refresh(): Promise<void>
-  openRepositoryInNewWindow(path: string): void
   selectFile(path: string): Promise<void>
   setFileIncluded(path: string, included: boolean): void
   setFileSelection(
@@ -716,8 +604,6 @@ export interface WebDispatcher {
   loadMoreHistory(): Promise<void>
   removeRepository(path: string): void
   deleteRepository(path: string, mode: WebRepositoryDeleteMode): Promise<void>
-  pullAllRepositories(): Promise<void>
-  pullRepositoryGroup(group: string | null): Promise<void>
   dismissError(): void
   openErrorAction(): void
   retryLastAction(): Promise<void>
@@ -737,23 +623,11 @@ export interface WebDispatcher {
 }
 
 export interface WebGitClient {
-  getRepositorySetupOptions(): Promise<WebRepositorySetupOptions>
-  previewRepositoryInitialization(
-    options: Pick<
-      WebRepositoryInitializationOptions,
-      'name' | 'parentPath' | 'createReadme'
-    >
-  ): Promise<WebRepositorySetupPreview>
-  previewCloneRepository(
-    url: string,
-    path: string
-  ): Promise<WebCloneSetupPreview>
   inspectRepository(path: string): Promise<WebRepositoryInspection>
   trustRepository(path: string): Promise<void>
   deleteRepository(path: string, mode: WebRepositoryDeleteMode): Promise<void>
   getStatus(path: string): Promise<WebStatus>
   getBranches(path: string, includeRemoteTags?: boolean): Promise<WebBranches>
-  getRepositoryIndicators(path: string): Promise<WebRepositoryIndicators>
   getHistory(
     path: string,
     limit: number,
@@ -813,10 +687,8 @@ export interface WebGitClient {
 }
 
 export interface WebPlatform {
-  chooseDirectory(): Promise<string | null>
   copy(text: string): Promise<void>
   openPath(path: string, reveal?: boolean): Promise<void>
-  openRepositoryInNewWindow(path: string): void
   openIntegration(
     kind: 'editor' | 'shell',
     path: string,

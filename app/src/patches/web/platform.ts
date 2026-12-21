@@ -148,26 +148,12 @@ export function postJSON<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const webPlatform: WebPlatform = {
-  async chooseDirectory() {
-    const result = await postJSON<{ path: string | null }>(
-      '/api/dialog/show-open-dialog',
-      {}
-    )
-    return result.path
-  },
-
   async copy(text) {
     await navigator.clipboard.writeText(text)
   },
 
   async openPath(path, reveal = false) {
     await postJSON('/api/os/open', { path, reveal })
-  },
-
-  openRepositoryInNewWindow(path) {
-    const url = new URL(window.location.href)
-    url.searchParams.set('repository', path)
-    window.open(url.toString(), '_blank', 'noopener,noreferrer')
   },
 
   async openIntegration(kind, path, selection) {
