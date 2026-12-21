@@ -4,6 +4,15 @@ import type { WebApplicationStore, WebDispatcher } from '../web/contracts'
 export function getEmbeddedParentOrigin(): string | null {
   const raw = new URLSearchParams(window.location.search).get('parentOrigin')
   if (!raw) return null
+  // The macOS app uses a custom protocol. WebKit can serialize its origin as
+  // null. The scoped companion restricts frame ancestors and checks the
+  // sending window as well as the origin for each host message.
+  if (
+    window.__DESKTOP_PLUS_RUNTIME__?.changesRepository &&
+    (raw === 'tauri://localhost' || raw === 'null')
+  ) {
+    return raw
+  }
   try {
     const url = new URL(raw)
     if (
