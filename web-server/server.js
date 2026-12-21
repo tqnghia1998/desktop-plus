@@ -8508,7 +8508,14 @@ function isAuthorizedApiRequest(req, token) {
   }
 }
 
-async function serveStatic(req, res, pathname, sessionToken) {
+async function serveStatic(
+  req,
+  res,
+  pathname,
+  sessionToken,
+  changesRepository,
+  changesViewAuthorized
+) {
   let relative
   try {
     relative =
@@ -8552,10 +8559,17 @@ async function serveStatic(req, res, pathname, sessionToken) {
   const contentType =
     contentTypes[path.extname(fullPath)] || 'application/octet-stream'
   if (relative === 'index.html') {
+    if (changesRepository && !changesViewAuthorized) {
+      sendJson(res, 403, {
+        error: 'The Changes viewer must be opened from Vibing',
+      })
+      return true
+    }
     const indexTemplate = await fs.promises.readFile(fullPath, 'utf8')
     const home = os.homedir()
     const runtime = {
       session: sessionToken,
+      ...(changesRepository ? { changesRepository } : {}),
       platform: process.platform,
       paths: {
         cwd: process.cwd(),
@@ -8613,9 +8627,99 @@ async function serveStatic(req, res, pathname, sessionToken) {
   return true
 }
 
+// Only serve working-tree patches from the workspace bound by the Vibing host.
+async function getVibingWorkingDiff(root, file) {
+  const filePath = file.path
+  const oldPath = file.oldPath || filePath
+  const destination = repositoryFilePath(root, filePath)
+  const parent = await fs.promises
+    .realpath(path.dirname(destination))
+    .catch(error => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
+  const inRoot = resolved =>
+    resolved === root || resolved.startsWith(root + path.sep)
+  if (parent !== null && !inRoot(parent))
+    throw Object.assign(new Error('File is outside the workspace'), {
+      statusCode: 400,
+    })
+
+  const workingFile = await fs.promises.lstat(destination).catch(error => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null
+    throw error
+  })
+  const args = [
+    '--literal-pathspecs',
+    'diff',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-color',
+    '--submodule=short',
+  ]
+  const untracked = file.status.kind === 'Untracked'
+  if (untracked && !(workingFile?.isFile() || workingFile?.isSymbolicLink())) {
+    return { patch: '', image: null, fileContents: null }
+  }
+
+  const resolvableHead =
+    !untracked &&
+    (await git(['rev-parse', '--verify', '--quiet', 'HEAD'], root, [0, 1, 128]))
+      .exitCode === 0
+  const paths = oldPath !== filePath ? [oldPath, filePath] : [filePath]
+  const comparison = untracked
+    ? ['--no-index', '--', '/dev/null', `./${filePath}`]
+    : [resolvableHead ? 'HEAD' : '--cached', '--', ...paths]
+  let result = await git(
+    [...args, ...comparison],
+    root,
+    untracked ? [0, 1] : [0],
+    undefined,
+    undefined,
+    15000
+  )
+  // Staged edits can be hidden by an unstaged edit that reverses them.
+  if (!untracked && resolvableHead && !result.stdout)
+    result = await git(
+      [...args, '--cached', '--', ...paths],
+      root,
+      [0],
+      undefined,
+      undefined,
+      15000
+    )
+
+  // The patch itself can show a symlink, but file and image previews must never dereference one.
+  const canReadFile =
+    workingFile?.isFile() && inRoot(await fs.promises.realpath(destination))
+  const oldRef = resolvableHead ? 'HEAD' : null
+  return {
+    patch: result.stdout,
+    fullPath: destination,
+    image: canReadFile
+      ? await getDiffImage(root, filePath, oldRef, null, filePath, oldPath)
+      : null,
+    fileContents: canReadFile
+      ? await getDiffFileContents(
+          root,
+          filePath,
+          oldRef,
+          null,
+          oldPath,
+          filePath
+        )
+      : null,
+  }
+}
+
 function createServer(options = {}) {
   const sessionToken =
     options.sessionToken || crypto.randomBytes(32).toString('base64url')
+  const changesRepository = options.changesRepository
+    ? fs.realpathSync(options.changesRepository)
+    : null
+  let changedFiles = new Map()
+  let latestStatusRequest = 0
   let server = null
   const services = {
     selectDirectory: options.selectDirectory || platform.selectDirectory,
@@ -8661,13 +8765,47 @@ function createServer(options = {}) {
       if (url.pathname.startsWith('/api/')) {
         if (!isAuthorizedApiRequest(req, sessionToken))
           return sendJson(res, 403, { error: 'Invalid companion session' })
+        if (changesRepository) {
+          if (req.method === 'GET' && url.pathname === '/api/status') {
+            const request = ++latestStatusRequest
+            const status = await getStatus(changesRepository)
+            if (request === latestStatusRequest)
+              changedFiles = new Map(
+                status.workingDirectory.files.map(file => [file.path, file])
+              )
+            return sendJson(res, 200, status)
+          }
+          if (req.method === 'GET' && url.pathname === '/api/diff') {
+            const file = changedFiles.get(url.searchParams.get('file'))
+            if (!file)
+              return sendJson(res, 404, {
+                error:
+                  'File is no longer in the change list. Refresh to check again.',
+              })
+            return sendJson(
+              res,
+              200,
+              await getVibingWorkingDiff(changesRepository, file)
+            )
+          }
+          return sendJson(res, 404, {
+            error: 'Unavailable in the Changes viewer',
+          })
+        }
         const handled = await routeApi(req, res, url, services)
         if (handled !== false) return
         return sendJson(res, 404, { error: 'Not found' })
       }
       if (
         (req.method === 'GET' || req.method === 'HEAD') &&
-        (await serveStatic(req, res, url.pathname, sessionToken))
+        (await serveStatic(
+          req,
+          res,
+          url.pathname,
+          sessionToken,
+          changesRepository,
+          url.searchParams.get('view') === options.changesEntry
+        ))
       )
         return
       return sendJson(res, 404, { error: 'Not found' })
@@ -8704,12 +8842,28 @@ function createServer(options = {}) {
 }
 
 if (require.main === module) {
-  const port = resolveServerPort()
-  createServer().listen(port, '127.0.0.1', () => {
-    console.log(
-      `[Desktop Plus Web Server] listening at http://127.0.0.1:${port}`
-    )
-  })
+  const changesRepository = process.env.DESKTOP_PLUS_VIBING_WORKTREE
+  const changesEntry = process.env.DESKTOP_PLUS_VIBING_ENTRY
+  if (changesRepository && !changesEntry)
+    throw new Error('Missing Changes viewer entry token')
+  const server = createServer({ changesRepository, changesEntry })
+  server.listen(
+    changesRepository ? 0 : resolveServerPort(),
+    '127.0.0.1',
+    () => {
+      const { port } = server.address()
+      if (changesRepository) console.log(JSON.stringify({ port }))
+      else
+        console.log(
+          `[Desktop Plus Web Server] listening at http://127.0.0.1:${port}`
+        )
+    }
+  )
+  if (changesRepository) {
+    // The Rust host owns the writable end and closes it even on host exit.
+    process.stdin.resume()
+    process.stdin.once('end', () => server.close())
+  }
 }
 
 module.exports = {

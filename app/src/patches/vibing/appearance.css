@@ -699,3 +699,40 @@ body:is(.theme-dark, .theme-light) .dropdown-select-button-options {
   margin-top: 1px;
   width: 100%;
 }
+
+.vibing-changes-sidebar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.vibing-changes-sidebar .file-list {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.vibing-changes-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-half);
+  padding: var(--spacing-half);
+}
+
+.vibing-changes-filter .text-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.vibing-changes-count {
+  padding: var(--spacing-half);
+  border-bottom: var(--base-border);
+}
+
+.vibing-changes-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: var(--spacing);
+}

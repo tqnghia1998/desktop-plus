@@ -2,6 +2,7 @@ import { WebPlatform } from './contracts'
 
 interface IWebRuntime {
   readonly session?: string
+  readonly changesRepository?: string
 }
 
 declare global {
