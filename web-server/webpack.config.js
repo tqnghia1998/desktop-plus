@@ -364,6 +364,9 @@ module.exports = {
   },
   plugins: [
     new webpack.DefinePlugin({
+      'process.env.DESKTOP_PLUS_VIBING_WORKSPACE': JSON.stringify(
+        process.env.DESKTOP_PLUS_VIBING_WORKSPACE || ''
+      ),
       __DARWIN__: JSON.stringify(true),
       __LINUX__: JSON.stringify(false),
       __WIN32__: JSON.stringify(false),

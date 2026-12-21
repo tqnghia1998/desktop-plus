@@ -84,6 +84,15 @@ companion contract, including an actual selected-file commit with a co-author
 trailer and preservation of unrelated staged and unstaged edits. The packaged
 renderer and runtime manifest must use the same fork pin.
 
+Build the Vibing renderer with
+`NODE_ENV=production DESKTOP_PLUS_VIBING_WORKSPACE=1 BUILD_SHA="$(git rev-parse HEAD)" npm run build:web`.
+Then run `node scripts/bundle-desktop-plus-web.mjs <output-directory>`. The
+bundle uses the shared repository view and omits the standalone toolbar,
+repository setup assets, hosted-provider routes, and updater. The bundler
+compiles the worktree-scoped companion before collecting its dependencies and
+records the renderer’s revision in the package’s platform manifest. Use the
+standard web build for standalone Desktop Plus.
+
 ## Verification and bundle refresh
 
 Run from the fork checkout:

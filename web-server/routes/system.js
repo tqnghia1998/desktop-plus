@@ -1,28 +1,32 @@
 const { requireString, requireAbsolutePath } = require('../src/validation')
 
+const standalone = process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1'
+
 function registerSystemRoutes(router) {
-  router.post('/api/updates', async (req, res, services) => {
-    const body = await router.parseJsonBody(req)
-    if (body.action === 'check') {
-      return router.sendJson(res, 200, {
-        update: await services.updates.check(),
-      })
-    }
-    if (body.action === 'download') {
-      return router.sendJson(res, 200, {
-        operation: await services.updates.startDownload(),
-      })
-    }
-    if (body.action === 'open') {
-      return router.sendJson(res, 200, {
-        operation: await services.updates.openDownloaded(
-          requireString(body.operationId, 'update operation ID'),
-          body.confirmed === true
-        ),
-      })
-    }
-    return router.sendJson(res, 400, { error: 'Unsupported update action' })
-  })
+  if (standalone) {
+    router.post('/api/updates', async (req, res, services) => {
+      const body = await router.parseJsonBody(req)
+      if (body.action === 'check') {
+        return router.sendJson(res, 200, {
+          update: await services.updates.check(),
+        })
+      }
+      if (body.action === 'download') {
+        return router.sendJson(res, 200, {
+          operation: await services.updates.startDownload(),
+        })
+      }
+      if (body.action === 'open') {
+        return router.sendJson(res, 200, {
+          operation: await services.updates.openDownloaded(
+            requireString(body.operationId, 'update operation ID'),
+            body.confirmed === true
+          ),
+        })
+      }
+      return router.sendJson(res, 400, { error: 'Unsupported update action' })
+    })
+  }
 
   router.get('/api/integrations', async (req, res, services) => {
     return router.sendJson(res, 200, await services.discoverIntegrations())

@@ -12,6 +12,13 @@ const publicDir = path.join(root, 'public')
 const assetsDir = path.join(publicDir, 'assets')
 const desktopStaticDir = path.join(root, '..', 'app', 'static', 'common')
 const staticDir = path.join(publicDir, 'static')
+const vibingWorkspace = process.env.DESKTOP_PLUS_VIBING_WORKSPACE === '1'
+const standaloneStaticFiles = new Set([
+  'empty-no-repo.svg',
+  'welcome-illustration-left-bottom.svg',
+  'welcome-illustration-left-top.svg',
+  'welcome-illustration-right.svg',
+])
 const runtimeStaticFiles = [
   'admin-mentoring.svg',
   'code.svg',
@@ -149,29 +156,31 @@ function prepareRuntimeAssets() {
   fs.rmSync(staticDir, { recursive: true, force: true })
   fs.mkdirSync(staticDir, { recursive: true })
   for (const file of runtimeStaticFiles)
-    copyFile(path.join(desktopStaticDir, file), path.join(staticDir, file))
+    if (!vibingWorkspace || !standaloneStaticFiles.has(file))
+      copyFile(path.join(desktopStaticDir, file), path.join(staticDir, file))
 
-  const gitignoreSource = path.join(desktopStaticDir, 'gitignore')
-  const gitignoreDestination = path.join(staticDir, 'gitignore')
-  fs.mkdirSync(gitignoreDestination, { recursive: true })
-  for (const file of fs.readdirSync(gitignoreSource).sort()) {
-    if (!file.endsWith('.gitignore')) continue
+  if (!vibingWorkspace) {
+    const gitignoreSource = path.join(desktopStaticDir, 'gitignore')
+    const gitignoreDestination = path.join(staticDir, 'gitignore')
+    for (const file of fs.readdirSync(gitignoreSource).sort()) {
+      if (!file.endsWith('.gitignore')) continue
+      copyFile(
+        path.join(gitignoreSource, file),
+        path.join(gitignoreDestination, file)
+      )
+    }
     copyFile(
-      path.join(gitignoreSource, file),
-      path.join(gitignoreDestination, file)
+      path.join(gitignoreSource, 'LICENSE'),
+      path.join(staticDir, 'LICENSE.gitignore')
     )
+    generateAvailableLicenses()
   }
-  copyFile(
-    path.join(gitignoreSource, 'LICENSE'),
-    path.join(staticDir, 'LICENSE.gitignore')
-  )
   fs.writeFileSync(path.join(staticDir, 'licenses.json'), acknowledgements)
   copyDirectory(gemojiSourceDir, path.join(staticDir, 'emoji'))
   copyFile(
     path.join(root, '..', 'gemoji', 'LICENSE'),
     path.join(staticDir, 'LICENSE.gemoji.md')
   )
-  generateAvailableLicenses()
 
   const allowedTopLevel = new Set([
     'assets',
@@ -316,6 +325,7 @@ async function main() {
     channel,
     sha: gitSha(),
     platform: 'web',
+    ...(vibingWorkspace && { target: 'vibing-workspace' }),
   })
 
   let environment = read('src/environment.js')

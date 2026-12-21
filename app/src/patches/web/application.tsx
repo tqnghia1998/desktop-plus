@@ -526,7 +526,9 @@ export function WebApp({
       value={{ editor: editorIntegration, shell: shellIntegration }}
     >
       <WebDiffPresentationPreferencesContext.Provider value={diffPreferences}>
-        {!workspaceOnly && state.repositories.length === 0 ? (
+        {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+        !workspaceOnly &&
+        state.repositories.length === 0 ? (
           <>
             <DesktopHome
               diffPreferences={diffPreferences}
@@ -568,50 +570,55 @@ export function WebApp({
               tabSize={diffPreferences.tabSize}
               theme={diffPreferences.theme}
             >
-              {!workspaceOnly && (
-                <DesktopToolbar
-                  dispatcher={dispatcher}
-                  onOpenRepositoryDialog={openRepositoryDialog}
-                  onOpenCloneDialog={() => openCloneDialog()}
-                  onOpenInitDialog={() => openInitDialog()}
-                  onChangeRepositoryAlias={openRepositoryAlias}
-                  onRemoveRepository={requestRepositoryRemoval}
-                  branchSortOrder={branchSortOrder}
-                  onBranchSortOrderChanged={updateBranchSortOrder}
-                  sidebarWidth={sidebarWidth}
-                  showBranchName={showBranchName}
-                  showChangedFileCount={showChangedFileCount}
-                  isEmbedded={isEmbedded}
-                  showWorktrees={showWorktrees}
-                  showWorktreesInRepositoryList={showWorktreesInRepositoryList}
-                  repositoryIndicatorsEnabled={repositoryIndicatorsEnabled}
-                  recentRepositoriesCount={recentRepositoriesCount}
-                  onCopyPath={path => void dispatcher.copyText(path)}
-                  onOpenPath={path => void dispatcher.openPath(path, true)}
-                  onOpenExternal={url => dispatcher.openExternal(url)}
-                  onOpenNewWindow={path =>
-                    dispatcher.openRepositoryInNewWindow(path)
-                  }
-                  onPullAllRepositories={() =>
-                    void dispatcher.pullAllRepositories()
-                  }
-                  onPullRepositoryGroup={group =>
-                    void dispatcher.pullRepositoryGroup(group)
-                  }
-                  onRenameRepositoryGroup={group =>
-                    setRepositoryGroupToRename(group)
-                  }
-                  toolbarMenuRequests={toolbarMenuRequests}
-                  confirmWorktreeRemoval={confirmWorktreeRemoval}
-                  onConfirmWorktreeRemovalChanged={updateConfirmWorktreeRemoval}
-                  confirmForcePush={confirmForcePush}
-                  confirmDiscardChanges={confirmDiscardChanges}
-                  onConfirmDiscardChangesChanged={updateConfirmDiscardChanges}
-                  underlineLinks={underlineLinks}
-                  uncommittedChangesStrategy={uncommittedChangesStrategy}
-                  state={state}
-                />
-              )}
+              {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+                !workspaceOnly && (
+                  <DesktopToolbar
+                    dispatcher={dispatcher}
+                    onOpenRepositoryDialog={openRepositoryDialog}
+                    onOpenCloneDialog={() => openCloneDialog()}
+                    onOpenInitDialog={() => openInitDialog()}
+                    onChangeRepositoryAlias={openRepositoryAlias}
+                    onRemoveRepository={requestRepositoryRemoval}
+                    branchSortOrder={branchSortOrder}
+                    onBranchSortOrderChanged={updateBranchSortOrder}
+                    sidebarWidth={sidebarWidth}
+                    showBranchName={showBranchName}
+                    showChangedFileCount={showChangedFileCount}
+                    isEmbedded={isEmbedded}
+                    showWorktrees={showWorktrees}
+                    showWorktreesInRepositoryList={
+                      showWorktreesInRepositoryList
+                    }
+                    repositoryIndicatorsEnabled={repositoryIndicatorsEnabled}
+                    recentRepositoriesCount={recentRepositoriesCount}
+                    onCopyPath={path => void dispatcher.copyText(path)}
+                    onOpenPath={path => void dispatcher.openPath(path, true)}
+                    onOpenExternal={url => dispatcher.openExternal(url)}
+                    onOpenNewWindow={path =>
+                      dispatcher.openRepositoryInNewWindow(path)
+                    }
+                    onPullAllRepositories={() =>
+                      void dispatcher.pullAllRepositories()
+                    }
+                    onPullRepositoryGroup={group =>
+                      void dispatcher.pullRepositoryGroup(group)
+                    }
+                    onRenameRepositoryGroup={group =>
+                      setRepositoryGroupToRename(group)
+                    }
+                    toolbarMenuRequests={toolbarMenuRequests}
+                    confirmWorktreeRemoval={confirmWorktreeRemoval}
+                    onConfirmWorktreeRemovalChanged={
+                      updateConfirmWorktreeRemoval
+                    }
+                    confirmForcePush={confirmForcePush}
+                    confirmDiscardChanges={confirmDiscardChanges}
+                    onConfirmDiscardChangesChanged={updateConfirmDiscardChanges}
+                    underlineLinks={underlineLinks}
+                    uncommittedChangesStrategy={uncommittedChangesStrategy}
+                    state={state}
+                  />
+                )}
               {state.cherryPickUndo ? (
                 <SuccessfulCherryPick
                   countCherryPicked={state.cherryPickUndo.count}
@@ -674,7 +681,9 @@ export function WebApp({
                 dispatcher={dispatcher}
                 task={state.operationTask}
               />
-              {repositorySettingsOpen && selectedRepository ? (
+              {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+              repositorySettingsOpen &&
+              selectedRepository ? (
                 <DesktopRepositorySettingsDialog
                   branches={state.branches}
                   dispatcher={dispatcher}
@@ -688,7 +697,8 @@ export function WebApp({
               ) : null}
               <DesktopAppError dispatcher={dispatcher} state={state} />
             </DesktopAppChrome>
-            {repositoryDialogOpen ? (
+            {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+            repositoryDialogOpen ? (
               <DesktopAddExistingRepositoryDialog
                 dispatcher={dispatcher}
                 onCreateRepository={path => {
@@ -698,13 +708,15 @@ export function WebApp({
                 onDismiss={() => setRepositoryDialogOpen(false)}
               />
             ) : null}
-            {repositorySetupMode === 'clone' ? (
+            {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+            repositorySetupMode === 'clone' ? (
               <DesktopCloneRepositoryDialog
                 dispatcher={dispatcher}
                 initialURL={cloneURL}
                 onDismiss={dismissRepositorySetup}
               />
-            ) : repositorySetupMode === 'init' ? (
+            ) : process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+              repositorySetupMode === 'init' ? (
               <DesktopCreateRepositoryDialog
                 dispatcher={dispatcher}
                 initialPath={initialRepositoryPath}
@@ -712,7 +724,8 @@ export function WebApp({
                 onDismiss={dismissRepositorySetup}
               />
             ) : null}
-            {repositoryAliasTarget ? (
+            {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+            repositoryAliasTarget ? (
               <DesktopChangeRepositoryAliasDialog
                 dispatcher={dispatcher}
                 onDismiss={() => setRepositoryAliasTarget(null)}
@@ -813,7 +826,8 @@ export function WebApp({
             onDismiss={() => setRepositoryRelocationPath(null)}
           />
         ) : null}
-        {repositoryGroupToRename ? (
+        {process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1' &&
+        repositoryGroupToRename ? (
           <DesktopEditRepositoryGroupDialog
             dispatcher={dispatcher}
             groupName={repositoryGroupToRename}

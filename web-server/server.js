@@ -7,22 +7,21 @@ const { execFile, spawn } = require('child_process')
 const { AsyncLocalStorage } = require('async_hooks')
 const ignore = require('ignore')
 const platform = require('./platform')
-const { createUpdateManager } = require('./updates')
+const standalone = process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1'
 const {
   authenticatedGitEnvironment,
   githubCredentialId,
   githubCredentialService,
   hostingRequest,
   normalizeGitHubEndpoint,
-} = require('./hosting')
+} = standalone ? require('./hosting') : {}
 const {
   authenticatedGitLabEnvironment,
   gitLabCredentialId,
   gitLabCredentialService,
   gitLabRequest,
   normalizeGitLabEndpoint,
-} = require('./gitlab')
-const { getDesktopRepositories } = require('./desktop-data')
+} = standalone ? require('./gitlab') : {}
 const { applyEmbedding } = require('./src/patches/vibing/embedding')
 const {
   workspaceBody,
@@ -2813,7 +2812,7 @@ async function gitOperationAuthenticationEnvironment(
   // `fetch --all`, where additional remotes may need their own credentials,
   // and lets helpers handle their native authentication flow without opening
   // a terminal or editor prompt.
-  if (!account) return credentialLookupEnvironment()
+  if (!standalone || !account) return credentialLookupEnvironment()
 
   if (account.provider === 'gitlab') {
     const { credentialId, endpoint } = requireGitLabCredential(account)
@@ -6240,6 +6239,7 @@ async function runOperation(repoPath, body, services = null) {
         { statusCode: 501 }
       )
     case 'init': {
+      if (!standalone) break
       const richInitialization =
         body.name !== undefined || body.parentPath !== undefined
       const resolved = richInitialization
@@ -6305,6 +6305,7 @@ async function runOperation(repoPath, body, services = null) {
       return { ...result, repositoryPath: resolved.repositoryPath }
     }
     case 'clone': {
+      if (!standalone) break
       const url = validateCloneURL(body.url)
       const preview = await previewCloneRepository({
         url,
@@ -6613,14 +6614,16 @@ async function runOperation(repoPath, body, services = null) {
 
 const router = new Router()
 registerRepositoryRoutes(router, {
-  repositorySetupOptions,
-  previewRepositoryInitialization,
-  previewCloneRepository,
-  createRepositoryFiles,
+  ...(standalone && {
+    repositorySetupOptions,
+    previewRepositoryInitialization,
+    previewCloneRepository,
+    createRepositoryFiles,
+    deleteRepositoryFromDisk,
+  }),
   requireRepositoryInspectionPath,
   inspectRepository,
   trustRepository,
-  deleteRepositoryFromDisk,
   getWorktreeIndicators: getRepositoryIndicators,
 })
 registerFsRoutes(router, {
@@ -6637,26 +6640,39 @@ async function routeApi(req, res, url, services) {
 
   const { pathname } = url
 
-  if (req.method === 'GET' && pathname === '/api/health') {
+  if (standalone && req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, { status: 'ok', time: new Date().toISOString() })
   }
 
-  if (req.method === 'GET' && pathname === '/api/desktop-data/repositories') {
+  if (
+    standalone &&
+    req.method === 'GET' &&
+    pathname === '/api/desktop-data/repositories'
+  ) {
     return sendJson(res, 200, {
       repositories: await services.getDesktopRepositories(),
     })
   }
 
-  if (req.method === 'GET' && pathname === '/api/repository-setup/options') {
+  if (
+    standalone &&
+    req.method === 'GET' &&
+    pathname === '/api/repository-setup/options'
+  ) {
     return sendJson(res, 200, repositorySetupOptions())
   }
 
-  if (req.method === 'POST' && pathname === '/api/repository-setup/preview') {
+  if (
+    standalone &&
+    req.method === 'POST' &&
+    pathname === '/api/repository-setup/preview'
+  ) {
     const body = await parseJsonBody(req)
     return sendJson(res, 200, await previewRepositoryInitialization(body))
   }
 
   if (
+    standalone &&
     req.method === 'POST' &&
     pathname === '/api/repository-setup/clone-preview'
   ) {
@@ -6664,7 +6680,11 @@ async function routeApi(req, res, url, services) {
     return sendJson(res, 200, await previewCloneRepository(body))
   }
 
-  if (req.method === 'POST' && pathname === '/api/repository-setup/files') {
+  if (
+    standalone &&
+    req.method === 'POST' &&
+    pathname === '/api/repository-setup/files'
+  ) {
     const body = await parseJsonBody(req)
     const repositoryPath = requireAbsolutePath(
       body.repositoryPath,
@@ -6720,7 +6740,11 @@ async function routeApi(req, res, url, services) {
     return sendJson(res, 200, { trustedPath: repositoryPath })
   }
 
-  if (req.method === 'POST' && pathname === '/api/repository/delete') {
+  if (
+    standalone &&
+    req.method === 'POST' &&
+    pathname === '/api/repository/delete'
+  ) {
     const body = await parseJsonBody(req)
     return sendJson(
       res,
@@ -6757,7 +6781,7 @@ async function routeApi(req, res, url, services) {
     )
   }
 
-  if (req.method === 'POST' && pathname === '/api/git/config') {
+  if (standalone && req.method === 'POST' && pathname === '/api/git/config') {
     const body = await parseJsonBody(req)
     const scope = requireString(body.scope, 'scope')
     let repositoryPath
@@ -7056,11 +7080,11 @@ async function routeApi(req, res, url, services) {
     )
   }
 
-  if (req.method === 'GET' && pathname === '/api/lfs') {
+  if (standalone && req.method === 'GET' && pathname === '/api/lfs') {
     return sendJson(res, 200, await services.getLfsStatus(repoPathFrom(url)))
   }
 
-  if (req.method === 'POST' && pathname === '/api/lfs') {
+  if (standalone && req.method === 'POST' && pathname === '/api/lfs') {
     const body = await parseJsonBody(req)
     if (body.action === 'install') {
       const scope = body.scope === 'global' ? 'global' : 'local'
@@ -7087,7 +7111,7 @@ async function routeApi(req, res, url, services) {
     return sendJson(res, 400, { error: 'Unsupported Git LFS action' })
   }
 
-  if (pathname.startsWith('/api/lfs/operations/')) {
+  if (standalone && pathname.startsWith('/api/lfs/operations/')) {
     const operationId = requireString(
       decodeURIComponent(pathname.slice('/api/lfs/operations/'.length)),
       'Git LFS operation ID'
@@ -7108,7 +7132,11 @@ async function routeApi(req, res, url, services) {
     }
   }
 
-  if (req.method === 'POST' && pathname === '/api/lfs/operations') {
+  if (
+    standalone &&
+    req.method === 'POST' &&
+    pathname === '/api/lfs/operations'
+  ) {
     const body = await parseJsonBody(req)
     if (body.action !== 'start')
       return sendJson(res, 400, { error: 'Unsupported Git LFS operation' })
@@ -7125,7 +7153,11 @@ async function routeApi(req, res, url, services) {
     })
   }
 
-  if (req.method === 'POST' && pathname === '/api/dialog/show-open-dialog') {
+  if (
+    standalone &&
+    req.method === 'POST' &&
+    pathname === '/api/dialog/show-open-dialog'
+  ) {
     const selectedPath = await services.selectDirectory(
       await parseJsonBody(req)
     )
@@ -7135,12 +7167,20 @@ async function routeApi(req, res, url, services) {
     })
   }
 
-  if (req.method === 'POST' && pathname === '/api/dialog/show-save-dialog') {
+  if (
+    standalone &&
+    req.method === 'POST' &&
+    pathname === '/api/dialog/show-save-dialog'
+  ) {
     const selectedPath = await services.selectSavePath(await parseJsonBody(req))
     return sendJson(res, 200, { path: selectedPath })
   }
 
-  if (req.method === 'POST' && pathname === '/api/files/read-directory') {
+  if (
+    standalone &&
+    req.method === 'POST' &&
+    pathname === '/api/files/read-directory'
+  ) {
     const body = await parseJsonBody(req)
     const directoryPath = requireAbsolutePath(body.path, 'directory path')
     return sendJson(res, 200, {
@@ -7161,7 +7201,7 @@ async function routeApi(req, res, url, services) {
     })
   }
 
-  if (req.method === 'POST' && pathname === '/api/files/mkdir') {
+  if (standalone && req.method === 'POST' && pathname === '/api/files/mkdir') {
     const body = await parseJsonBody(req)
     await fs.promises.mkdir(requireAbsolutePath(body.path), {
       recursive: body.recursive === true,
@@ -7184,7 +7224,7 @@ async function routeApi(req, res, url, services) {
     return sendJson(res, 200, { ok: true })
   }
 
-  if (req.method === 'POST' && pathname === '/api/updates') {
+  if (standalone && req.method === 'POST' && pathname === '/api/updates') {
     const body = await parseJsonBody(req)
     if (body.action === 'check')
       return sendJson(res, 200, { update: await services.updates.check() })
@@ -7202,7 +7242,7 @@ async function routeApi(req, res, url, services) {
     return sendJson(res, 400, { error: 'Unsupported update action' })
   }
 
-  if (pathname.startsWith('/api/updates/operations/')) {
+  if (standalone && pathname.startsWith('/api/updates/operations/')) {
     const operationId = requireString(
       decodeURIComponent(pathname.slice('/api/updates/operations/'.length)),
       'update operation ID'
@@ -7250,6 +7290,8 @@ async function routeApi(req, res, url, services) {
     })
     return sendJson(res, 200, { ok: true })
   }
+
+  if (!standalone) return false
 
   if (req.method === 'POST' && pathname === '/api/integrations/run') {
     const body = await parseJsonBody(req)
@@ -8762,33 +8804,40 @@ function createServer(options = {}) {
   const changesRepository = options.changesRepository
     ? fs.realpathSync(options.changesRepository)
     : null
+  if (!standalone && (!changesRepository || !options.changesEntry))
+    throw new Error(
+      'The Vibing bundle requires a bound worktree and entry token'
+    )
   let server = null
   const services = {
-    selectDirectory: options.selectDirectory || platform.selectDirectory,
-    selectSavePath: options.selectSavePath || platform.selectSavePath,
     openPath: options.openPath || platform.openPath,
     moveToTrash: options.moveToTrash || platform.moveToTrash,
     discoverIntegrations:
       options.discoverIntegrations || platform.discoverIntegrations,
     launchIntegration: options.launchIntegration || platform.launchIntegration,
-    runIntegrationForOutput:
-      options.runIntegrationForOutput || platform.runIntegrationForOutput,
     keytar: options.keytar === undefined ? keytar : options.keytar,
-    hostingRequest: options.hostingRequest || hostingRequest,
-    gitLabRequest: options.gitLabRequest || gitLabRequest,
-    getDesktopRepositories:
-      options.getDesktopRepositories || getDesktopRepositories,
-    withCopilotClient: options.withCopilotClient || withCopilotClient,
-    getLfsStatus: options.getLfsStatus || getLfsStatus,
-    installLfs: options.installLfs || installLfs,
-    repairLfs: options.repairLfs || repairLfs,
-    updates:
-      options.updates ||
-      createUpdateManager({
-        currentVersion: require('../app/package.json').version,
-        openArtifact: options.openUpdateArtifact || platform.openPath,
-      }),
-    lfsTasks: options.lfsTasks || createLfsTaskManager(),
+    ...(standalone && {
+      selectDirectory: options.selectDirectory || platform.selectDirectory,
+      selectSavePath: options.selectSavePath || platform.selectSavePath,
+      runIntegrationForOutput:
+        options.runIntegrationForOutput || platform.runIntegrationForOutput,
+      hostingRequest: options.hostingRequest || hostingRequest,
+      gitLabRequest: options.gitLabRequest || gitLabRequest,
+      getDesktopRepositories:
+        options.getDesktopRepositories ||
+        require('./desktop-data').getDesktopRepositories,
+      withCopilotClient: options.withCopilotClient || withCopilotClient,
+      getLfsStatus: options.getLfsStatus || getLfsStatus,
+      installLfs: options.installLfs || installLfs,
+      repairLfs: options.repairLfs || repairLfs,
+      updates:
+        options.updates ||
+        require('./updates').createUpdateManager({
+          currentVersion: require('../app/package.json').version,
+          openArtifact: options.openUpdateArtifact || platform.openPath,
+        }),
+      lfsTasks: options.lfsTasks || createLfsTaskManager(),
+    }),
     sessionToken,
     getServerURL: () => {
       const address = server?.address()
@@ -8910,9 +8959,9 @@ function createServer(options = {}) {
     }
   })
   server.on('close', () => {
-    services.lfsTasks.cancelAll()
+    services.lfsTasks?.cancelAll()
     services.operationTasks.cancelAll()
-    services.updates.cancelAll?.()
+    services.updates?.cancelAll?.()
   })
   server.sessionToken = sessionToken
   return server

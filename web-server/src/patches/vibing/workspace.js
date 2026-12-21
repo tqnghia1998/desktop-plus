@@ -30,7 +30,6 @@ const gitActions = new Set([
   '/api/gitignore',
   '/api/repository/inspect',
   '/api/repository/trust',
-  '/api/copilot',
 ])
 
 const fileActions = new Set([
@@ -106,11 +105,12 @@ async function scopeWorkspaceRequest(root, req, url, parseJsonBody) {
       return
     }
     if (task) return
-    if (
-      (route === '/api/git/operation' || route === '/api/git/operations') &&
-      /^worktree-/.test(body.operation || '')
-    )
-      throw scopeError('Worktree management is available in Vibing')
+    if (route === '/api/git/operation' || route === '/api/git/operations') {
+      if (/^worktree-/.test(body.operation || ''))
+        throw scopeError('Worktree management is available in Vibing')
+      if (body.operation === 'init' || body.operation === 'clone')
+        throw scopeError('Repository setup is available in Vibing', 404)
+    }
     if (route === '/api/git/query') {
       const command =
         body.args?.[body.args?.[0] === '--no-optional-locks' ? 1 : 0]

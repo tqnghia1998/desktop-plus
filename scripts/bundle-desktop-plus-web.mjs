@@ -4,13 +4,14 @@
 // ships inside server-bundle/scripts and spawns directly.
 //
 // Usage: node scripts/bundle-desktop-plus-web.mjs [output-dir]
-// Run `npm run build:web` first so web-server/public/ exists.
+// Run `DESKTOP_PLUS_VIBING_WORKSPACE=1 npm run build:web` first.
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import MinimizerPlugin from 'minimizer-webpack-plugin'
 
 const require = createRequire(import.meta.url)
 
@@ -24,12 +25,21 @@ const builtins = new Set(
 )
 
 const serverEntry = path.join(root, 'web-server', 'server.js')
-const builtIndex = path.join(root, 'web-server', 'public', 'index.html')
+const publicDir = path.join(root, 'web-server', 'public')
+const builtIndex = path.join(publicDir, 'index.html')
 if (!fs.existsSync(builtIndex)) {
-  console.error(
-    'web-server/public/index.html is missing. Run `npm run build:web` before bundling.'
+  throw new Error('Build the Vibing workspace renderer before bundling')
+}
+const manifest = JSON.parse(
+  fs.readFileSync(path.join(publicDir, 'build-manifest.json'), 'utf8')
+)
+if (manifest.target !== 'vibing-workspace') {
+  throw new Error(
+    'Build the renderer with DESKTOP_PLUS_VIBING_WORKSPACE=1 before bundling'
   )
-  process.exit(1)
+}
+if (!/^[0-9a-f]{40}$/i.test(manifest.sha)) {
+  throw new Error('Build the renderer with BUILD_SHA set to the fork commit')
 }
 
 const files = new Set()
@@ -104,12 +114,28 @@ function copyFile(from) {
   fs.copyFileSync(from, path.join(outRoot, relative))
 }
 
-function walk(file) {
+async function walk(file) {
   const relative = path.relative(root, file)
   if (files.has(relative)) return
-  copyFile(file)
-  const text = fs.readFileSync(file, 'utf8')
-  for (const match of text.matchAll(/require\('([^']+)'\)/g)) {
+  files.add(relative)
+  const source = fs.readFileSync(file, 'utf8')
+  const { code } = await MinimizerPlugin.terserMinify(
+    { [relative]: source },
+    undefined,
+    {
+      compress: {
+        global_defs: { 'process.env.DESKTOP_PLUS_VIBING_WORKSPACE': '1' },
+        passes: 2,
+        toplevel: true,
+      },
+      mangle: false,
+      format: { beautify: true, quote_style: 1 },
+    }
+  )
+  const destination = path.join(outRoot, relative)
+  fs.mkdirSync(path.dirname(destination), { recursive: true })
+  fs.writeFileSync(destination, code + '\n')
+  for (const match of code.matchAll(/require\('([^']+)'\)/g)) {
     const spec = match[1]
     if (spec.startsWith('.')) {
       const resolved = resolveRelative(file, spec)
@@ -123,7 +149,7 @@ function walk(file) {
         if (pkgRoot) copyPackage(pkgRoot)
         else unresolved.push(`${relative} -> ${spec}`)
       } else {
-        walk(resolved)
+        await walk(resolved)
       }
     } else if (!builtins.has(spec)) {
       const pkgDir = resolvePackage(spec, path.dirname(file))
@@ -146,21 +172,17 @@ function findPackageRoot(dir) {
 fs.rmSync(outRoot, { recursive: true, force: true })
 fs.mkdirSync(outRoot, { recursive: true })
 
-walk(serverEntry)
+await walk(serverEntry)
 // Bare requires from web-server/ resolve through the bundle root, not
 // app/node_modules (where the upstream app installs its dependencies).
-for (const name of ['ignore', 'semver']) {
-  const pkgDir = resolvePackage(name, path.dirname(serverEntry))
-  if (pkgDir) copyDir(pkgDir, path.join(outRoot, 'node_modules', name))
-  else unresolved.push(`web-server/server.js -> ${name}`)
-}
+const ignorePackage = resolvePackage('ignore', path.dirname(serverEntry))
+if (ignorePackage)
+  copyDir(ignorePackage, path.join(outRoot, 'node_modules', 'ignore'))
+else unresolved.push('web-server/server.js -> ignore')
 // Spawned by path for SSH credential flows, never required.
 copyFile(path.join(root, 'web-server', 'ssh-askpass.js'))
 // Built renderer, highlighter worker and static assets.
-copyDir(
-  path.join(root, 'web-server', 'public'),
-  path.join(outRoot, 'web-server', 'public')
-)
+copyDir(publicDir, path.join(outRoot, 'web-server', 'public'))
 
 // Prune heavyweight helpers from dugite's embedded Git that this embed never
 // uses: git-lfs and the .NET runtime backing Git Credential Manager (~120MB).
@@ -232,6 +254,11 @@ console.log(
 
 // Vibing's root package.json is "type": "module"; the desktop-plus runtime is
 // CommonJS, so pin the module type inside the bundle.
+fs.mkdirSync(path.join(outRoot, 'app'), { recursive: true })
+fs.copyFileSync(
+  path.join(root, 'app/package.json'),
+  path.join(outRoot, 'app/package.json')
+)
 fs.writeFileSync(
   path.join(outRoot, 'package.json'),
   JSON.stringify(
@@ -239,5 +266,13 @@ fs.writeFileSync(
     null,
     2
   ) + '\n'
+)
+fs.writeFileSync(
+  path.join(outRoot, 'runtime-platform.json'),
+  JSON.stringify({
+    platform: process.platform,
+    arch: process.arch,
+    forkCommit: manifest.sha,
+  }) + '\n'
 )
 console.log('Wrote bundle package.json (type: commonjs)')

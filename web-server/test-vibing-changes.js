@@ -5,7 +5,14 @@ const os = require('node:os')
 const path = require('node:path')
 const { once } = require('node:events')
 const { test } = require('node:test')
-const { createServer } = require('./server')
+const packagedServer = process.env.DESKTOP_PLUS_TEST_SERVER
+const { createServer } = require(packagedServer || './server')
+
+if (packagedServer) {
+  test('the packaged companion requires a Vibing worktree', () => {
+    assert.throws(() => createServer(), /requires a bound worktree/)
+  })
+}
 
 test('Vibing serves native Changes, Compare and History operations for the bound worktree', async t => {
   const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'vibing-git-test-'))
@@ -80,8 +87,16 @@ test('Vibing serves native Changes, Compare and History operations for the bound
     ).status,
     403
   )
+  for (const endpoint of [
+    '/api/repository/delete',
+    '/api/updates',
+    '/api/gitlab/auth',
+    '/api/copilot',
+  ]) {
+    assert.equal((await post(endpoint, { path: worktree })).status, 404)
+  }
   assert.equal(
-    (await post('/api/repository/delete', { path: worktree })).status,
+    (await post('/api/git/operations', { operation: 'clone' })).status,
     404
   )
   const status = await (await get('/api/status', { path: worktree })).json()
@@ -170,5 +185,33 @@ test('Vibing serves native Changes, Compare and History operations for the bound
   assert.equal(
     git('status', '--porcelain').toString(),
     'RM old.txt -> renamed.txt\n'
+  )
+
+  assert.equal(
+    (await post('/api/git/operation', { operation: 'stash' })).status,
+    200
+  )
+  const { stashes } = await (await get('/api/branches/current')).json()
+  assert.equal(stashes.length, 1)
+  const stash = stashes[0].name
+  const stashDiff = await (
+    await get('/api/stash/diff', {
+      stash,
+      file: 'renamed.txt',
+    })
+  ).json()
+  assert.match(stashDiff.patch, /\+new line/)
+  assert.equal(
+    (
+      await post('/api/git/operation', {
+        operation: 'stash-pop',
+        values: [stash],
+      })
+    ).status,
+    200
+  )
+  assert.match(
+    fs.readFileSync(path.join(worktree, 'renamed.txt'), 'utf8'),
+    /new line/
   )
 })

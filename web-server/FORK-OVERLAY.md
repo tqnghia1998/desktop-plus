@@ -23,8 +23,9 @@ maintenance branch. Keep the baseline tag fixed.
 
 Run the web checks and the scoped companion test
 (`node --test web-server/test-vibing-changes.js`) before rebuilding Vibing’s
-bundle from a selected maintenance commit. Set `BUILD_SHA` to that commit’s
-full SHA when building the production renderer. Verify Changes, History,
+bundle from a selected maintenance commit using the
+[Vibing build profile](../docs/web-patches.md#vibing-git-tool). Set `BUILD_SHA`
+to that commit’s full SHA when building the production renderer. Verify Changes, History,
 Compare, commit and stash workflows in the host and update the renderer,
 runtime archive, and manifests together.
 

@@ -1,6 +1,8 @@
 const fs = require('fs')
 const { requireAbsolutePath, requireString } = require('../src/validation')
 
+const standalone = process.env.DESKTOP_PLUS_VIBING_WORKSPACE !== '1'
+
 function registerFsRoutes(router, options) {
   const { MAX_RESPONSE_BYTES, MAX_REQUEST_BYTES } = options
 
@@ -38,20 +40,25 @@ function registerFsRoutes(router, options) {
     )
   })
 
-  router.post('/api/fs/read-dir', async (req, res) => {
-    const body = await router.parseJsonBody(req)
-    const entries = await fs.promises.readdir(requireAbsolutePath(body.path), {
-      withFileTypes: true,
+  if (standalone) {
+    router.post('/api/fs/read-dir', async (req, res) => {
+      const body = await router.parseJsonBody(req)
+      const entries = await fs.promises.readdir(
+        requireAbsolutePath(body.path),
+        {
+          withFileTypes: true,
+        }
+      )
+      return router.sendJson(res, 200, {
+        entries: entries.map(entry => ({
+          name: entry.name,
+          isDirectory: entry.isDirectory(),
+          isFile: entry.isFile(),
+          isSymbolicLink: entry.isSymbolicLink(),
+        })),
+      })
     })
-    return router.sendJson(res, 200, {
-      entries: entries.map(entry => ({
-        name: entry.name,
-        isDirectory: entry.isDirectory(),
-        isFile: entry.isFile(),
-        isSymbolicLink: entry.isSymbolicLink(),
-      })),
-    })
-  })
+  }
 
   router.post('/api/fs/stat', async (req, res) => {
     const body = await router.parseJsonBody(req)
@@ -65,51 +72,53 @@ function registerFsRoutes(router, options) {
     })
   })
 
-  router.post('/api/fs/write-file', async (req, res) => {
-    const body = await router.parseJsonBody(req)
-    const content =
-      body.content === undefined
-        ? ''
-        : requireString(body.content, 'content', MAX_REQUEST_BYTES)
-    if (
-      body.encoding !== undefined &&
-      body.encoding !== 'utf8' &&
-      body.isBase64 !== true
-    ) {
-      return router.sendJson(res, 400, {
-        error: 'Only utf8 encoding is supported',
-      })
-    }
-    await fs.promises.writeFile(
-      requireAbsolutePath(body.path),
-      body.isBase64 ? Buffer.from(content, 'base64') : content,
-      body.isBase64 ? undefined : body.encoding || 'utf8'
-    )
-    return router.sendJson(res, 200, { ok: true })
-  })
-
-  router.post('/api/fs/mkdir', async (req, res) => {
-    const body = await router.parseJsonBody(req)
-    await fs.promises.mkdir(requireAbsolutePath(body.path), {
-      recursive: body.recursive === true,
+  if (standalone) {
+    router.post('/api/fs/write-file', async (req, res) => {
+      const body = await router.parseJsonBody(req)
+      const content =
+        body.content === undefined
+          ? ''
+          : requireString(body.content, 'content', MAX_REQUEST_BYTES)
+      if (
+        body.encoding !== undefined &&
+        body.encoding !== 'utf8' &&
+        body.isBase64 !== true
+      ) {
+        return router.sendJson(res, 400, {
+          error: 'Only utf8 encoding is supported',
+        })
+      }
+      await fs.promises.writeFile(
+        requireAbsolutePath(body.path),
+        body.isBase64 ? Buffer.from(content, 'base64') : content,
+        body.isBase64 ? undefined : body.encoding || 'utf8'
+      )
+      return router.sendJson(res, 200, { ok: true })
     })
-    return router.sendJson(res, 200, { ok: true })
-  })
 
-  router.post('/api/fs/unlink', async (req, res) => {
-    const body = await router.parseJsonBody(req)
-    await fs.promises.unlink(requireAbsolutePath(body.path))
-    return router.sendJson(res, 200, { ok: true })
-  })
+    router.post('/api/fs/mkdir', async (req, res) => {
+      const body = await router.parseJsonBody(req)
+      await fs.promises.mkdir(requireAbsolutePath(body.path), {
+        recursive: body.recursive === true,
+      })
+      return router.sendJson(res, 200, { ok: true })
+    })
 
-  router.post('/api/fs/copy-file', async (req, res) => {
-    const body = await router.parseJsonBody(req)
-    await fs.promises.copyFile(
-      requireAbsolutePath(body.from, 'from'),
-      requireAbsolutePath(body.to, 'to')
-    )
-    return router.sendJson(res, 200, { ok: true })
-  })
+    router.post('/api/fs/unlink', async (req, res) => {
+      const body = await router.parseJsonBody(req)
+      await fs.promises.unlink(requireAbsolutePath(body.path))
+      return router.sendJson(res, 200, { ok: true })
+    })
+
+    router.post('/api/fs/copy-file', async (req, res) => {
+      const body = await router.parseJsonBody(req)
+      await fs.promises.copyFile(
+        requireAbsolutePath(body.from, 'from'),
+        requireAbsolutePath(body.to, 'to')
+      )
+      return router.sendJson(res, 200, { ok: true })
+    })
+  }
 }
 
 module.exports = {
