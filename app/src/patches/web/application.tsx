@@ -88,11 +88,12 @@ import {
 } from './operation-dialogs'
 
 interface WebAppProps {
+  readonly workspaceOnly?: boolean
   readonly store: WebApplicationStore
   readonly dispatcher: WebDispatcher
 }
 
-export function useApplicationState(store: WebApplicationStore) {
+function useApplicationState(store: WebApplicationStore) {
   const [state, setState] = React.useState<WebApplicationState>(
     store.getState()
   )
@@ -103,7 +104,11 @@ export function useApplicationState(store: WebApplicationStore) {
   return state
 }
 
-export function WebApp({ store, dispatcher }: WebAppProps) {
+export function WebApp({
+  store,
+  dispatcher,
+  workspaceOnly = false,
+}: WebAppProps) {
   const isEmbedded = getEmbeddedParentOrigin() !== null
   const state = useApplicationState(store)
   const [undoneCherryPick, setUndoneCherryPick] = React.useState<{
@@ -341,21 +346,48 @@ export function WebApp({ store, dispatcher }: WebAppProps) {
       : 'Desktop Plus'
   }, [selectedRepository])
 
+  const openPreferences = React.useCallback(() => {
+    void warmWebPreferences().then(() => setPreferencesOpen(true))
+  }, [])
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key === ','
-      ) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.repeat)
+        return
+      if (!event.shiftKey && event.key === ',') {
         event.preventDefault()
-        void warmWebPreferences().then(() => setPreferencesOpen(true))
+        openPreferences()
+        return
       }
+      if (!workspaceOnly || !event.shiftKey || !selectedRepository) return
+      const key = event.key.toLowerCase()
+      if (key === 'a') {
+        void dispatcher.openIntegration(
+          'editor',
+          selectedRepository.path,
+          editorIntegration
+        )
+      } else if (key === 'f') {
+        void dispatcher.openPath(selectedRepository.path, true)
+      } else if (
+        key === 'g' &&
+        selectedRepository.remoteWebURL &&
+        /^https?:\/\//.test(selectedRepository.remoteWebURL)
+      ) {
+        dispatcher.openExternal(selectedRepository.remoteWebURL)
+      } else {
+        return
+      }
+      event.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [
+    dispatcher,
+    editorIntegration,
+    openPreferences,
+    selectedRepository,
+    workspaceOnly,
+  ])
 
   React.useEffect(() => {
     ;(
@@ -368,9 +400,9 @@ export function WebApp({ store, dispatcher }: WebAppProps) {
   useHostRefresh(store, dispatcher)
 
   React.useEffect(() => {
-    if (repositoryIndicatorsEnabled)
+    if (!workspaceOnly && repositoryIndicatorsEnabled)
       void dispatcher.refreshRepositoryIndicators()
-  }, [dispatcher, repositoryIndicatorsEnabled])
+  }, [dispatcher, repositoryIndicatorsEnabled, workspaceOnly])
 
   React.useEffect(() => {
     if (repositorySetupMode === 'init' && state.repositorySetupOptions === null)
@@ -394,7 +426,7 @@ export function WebApp({ store, dispatcher }: WebAppProps) {
     state.selectedRepositoryPath,
   ])
 
-  useRepositoryQuery(dispatcher, state.selectedRepositoryPath)
+  useRepositoryQuery(dispatcher, state.selectedRepositoryPath, !workspaceOnly)
 
   const openRepositoryDialog = () => setRepositoryDialogOpen(true)
   const openCloneDialog = (url = '') => {
@@ -494,7 +526,7 @@ export function WebApp({ store, dispatcher }: WebAppProps) {
       value={{ editor: editorIntegration, shell: shellIntegration }}
     >
       <WebDiffPresentationPreferencesContext.Provider value={diffPreferences}>
-        {state.repositories.length === 0 ? (
+        {!workspaceOnly && state.repositories.length === 0 ? (
           <>
             <DesktopHome
               diffPreferences={diffPreferences}
@@ -536,48 +568,50 @@ export function WebApp({ store, dispatcher }: WebAppProps) {
               tabSize={diffPreferences.tabSize}
               theme={diffPreferences.theme}
             >
-              <DesktopToolbar
-                dispatcher={dispatcher}
-                onOpenRepositoryDialog={openRepositoryDialog}
-                onOpenCloneDialog={() => openCloneDialog()}
-                onOpenInitDialog={() => openInitDialog()}
-                onChangeRepositoryAlias={openRepositoryAlias}
-                onRemoveRepository={requestRepositoryRemoval}
-                branchSortOrder={branchSortOrder}
-                onBranchSortOrderChanged={updateBranchSortOrder}
-                sidebarWidth={sidebarWidth}
-                showBranchName={showBranchName}
-                showChangedFileCount={showChangedFileCount}
-                isEmbedded={isEmbedded}
-                showWorktrees={showWorktrees}
-                showWorktreesInRepositoryList={showWorktreesInRepositoryList}
-                repositoryIndicatorsEnabled={repositoryIndicatorsEnabled}
-                recentRepositoriesCount={recentRepositoriesCount}
-                onCopyPath={path => void dispatcher.copyText(path)}
-                onOpenPath={path => void dispatcher.openPath(path, true)}
-                onOpenExternal={url => dispatcher.openExternal(url)}
-                onOpenNewWindow={path =>
-                  dispatcher.openRepositoryInNewWindow(path)
-                }
-                onPullAllRepositories={() =>
-                  void dispatcher.pullAllRepositories()
-                }
-                onPullRepositoryGroup={group =>
-                  void dispatcher.pullRepositoryGroup(group)
-                }
-                onRenameRepositoryGroup={group =>
-                  setRepositoryGroupToRename(group)
-                }
-                toolbarMenuRequests={toolbarMenuRequests}
-                confirmWorktreeRemoval={confirmWorktreeRemoval}
-                onConfirmWorktreeRemovalChanged={updateConfirmWorktreeRemoval}
-                confirmForcePush={confirmForcePush}
-                confirmDiscardChanges={confirmDiscardChanges}
-                onConfirmDiscardChangesChanged={updateConfirmDiscardChanges}
-                underlineLinks={underlineLinks}
-                uncommittedChangesStrategy={uncommittedChangesStrategy}
-                state={state}
-              />
+              {!workspaceOnly && (
+                <DesktopToolbar
+                  dispatcher={dispatcher}
+                  onOpenRepositoryDialog={openRepositoryDialog}
+                  onOpenCloneDialog={() => openCloneDialog()}
+                  onOpenInitDialog={() => openInitDialog()}
+                  onChangeRepositoryAlias={openRepositoryAlias}
+                  onRemoveRepository={requestRepositoryRemoval}
+                  branchSortOrder={branchSortOrder}
+                  onBranchSortOrderChanged={updateBranchSortOrder}
+                  sidebarWidth={sidebarWidth}
+                  showBranchName={showBranchName}
+                  showChangedFileCount={showChangedFileCount}
+                  isEmbedded={isEmbedded}
+                  showWorktrees={showWorktrees}
+                  showWorktreesInRepositoryList={showWorktreesInRepositoryList}
+                  repositoryIndicatorsEnabled={repositoryIndicatorsEnabled}
+                  recentRepositoriesCount={recentRepositoriesCount}
+                  onCopyPath={path => void dispatcher.copyText(path)}
+                  onOpenPath={path => void dispatcher.openPath(path, true)}
+                  onOpenExternal={url => dispatcher.openExternal(url)}
+                  onOpenNewWindow={path =>
+                    dispatcher.openRepositoryInNewWindow(path)
+                  }
+                  onPullAllRepositories={() =>
+                    void dispatcher.pullAllRepositories()
+                  }
+                  onPullRepositoryGroup={group =>
+                    void dispatcher.pullRepositoryGroup(group)
+                  }
+                  onRenameRepositoryGroup={group =>
+                    setRepositoryGroupToRename(group)
+                  }
+                  toolbarMenuRequests={toolbarMenuRequests}
+                  confirmWorktreeRemoval={confirmWorktreeRemoval}
+                  onConfirmWorktreeRemovalChanged={updateConfirmWorktreeRemoval}
+                  confirmForcePush={confirmForcePush}
+                  confirmDiscardChanges={confirmDiscardChanges}
+                  onConfirmDiscardChangesChanged={updateConfirmDiscardChanges}
+                  underlineLinks={underlineLinks}
+                  uncommittedChangesStrategy={uncommittedChangesStrategy}
+                  state={state}
+                />
+              )}
               {state.cherryPickUndo ? (
                 <SuccessfulCherryPick
                   countCherryPicked={state.cherryPickUndo.count}
@@ -613,6 +647,7 @@ export function WebApp({ store, dispatcher }: WebAppProps) {
               <DesktopRepositoryView
                 dispatcher={dispatcher}
                 editorIntegration={editorIntegration}
+                onOpenPreferences={openPreferences}
                 onSidebarWidthChanged={updateSidebarWidth}
                 onSelectedHistorySHAsChanged={updateSelectedHistorySHAs}
                 selectedHistorySHAs={selectedHistorySHAs}
@@ -630,7 +665,7 @@ export function WebApp({ store, dispatcher }: WebAppProps) {
                 showChangesFilter={showChangesFilter}
                 showStashedChanges={showStashedChanges}
                 showCommitAuthorInfo={showCommitAuthorInfo}
-                showCompareTab={showCompareTab}
+                showCompareTab={workspaceOnly || showCompareTab}
                 commitSummaryLengthWarningThreshold={
                   commitSummaryLengthWarningThreshold
                 }

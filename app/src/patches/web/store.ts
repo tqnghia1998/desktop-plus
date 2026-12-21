@@ -507,7 +507,17 @@ export function createWebApplicationStore(
 ): WebApplicationStore & { readonly dispatcher: WebDispatcher } {
   let state = initialState()
   if (boundRepository) {
-    state = { ...state, selectedRepositoryPath: boundRepository }
+    state = {
+      ...state,
+      repositories: [
+        {
+          path: boundRepository,
+          name: boundRepository.split(/[\\/]/).pop() || boundRepository,
+          defaultBranch: null,
+        },
+      ],
+      selectedRepositoryPath: boundRepository,
+    }
   }
   let persisted = loadPersistedState()
   const listeners = new Set<() => void>()
@@ -778,9 +788,7 @@ export function createWebApplicationStore(
     const selectedFileBeforeRefresh = state.selectedFilePath
     update({ loading: true, error: null })
     try {
-      let comparisonState = getStoredComparisonState(
-        boundRepository ? null : path
-      )
+      let comparisonState = getStoredComparisonState(path)
       const [status, branches, history] = await Promise.all([
         git.getStatus(path),
         git.getBranches(path),
@@ -816,9 +824,7 @@ export function createWebApplicationStore(
         state.selectedRepositoryPath !== path
       )
         return
-      const gitIdentity = boundRepository
-        ? null
-        : await git.getGitIdentity(path)
+      const gitIdentity = await git.getGitIdentity(path)
       if (
         generation !== repositoryRefreshGeneration ||
         state.selectedRepositoryPath !== path
@@ -2344,6 +2350,7 @@ export function createWebApplicationStore(
 
     async commit(message, options = {}) {
       const path = selectedPath()
+      const { pushAfterCommit, ...commitOptions } = options
       const persistedTrailers: ReadonlyArray<WebCommitTrailer> =
         state.commitTrailerText
           .split(/\r?\n/)
@@ -2366,7 +2373,7 @@ export function createWebApplicationStore(
         begin()
         try {
           const result = await executeTrackedOperation(path, 'commit', {
-            ...options,
+            ...commitOptions,
             noVerify: bypassHooks || options.noVerify === true,
             files: selectedFiles.filter(
               file => !state.partialFilePatches.has(file)
@@ -2375,7 +2382,7 @@ export function createWebApplicationStore(
             message,
             trailers: requestedTrailers,
           })
-          if (!result) return
+          if (!result) return false
           await refreshRepository(path)
           update({
             commitDraft: '',
@@ -2387,18 +2394,36 @@ export function createWebApplicationStore(
               allowEmpty: false,
             },
           })
+          if (pushAfterCommit) {
+            const branch = state.branches?.branch
+            const remote =
+              state.branches?.remotes?.find(
+                candidate => candidate.name === 'origin'
+              ) || state.branches?.remotes?.[0]
+            if (branch && remote && state.branches?.aheadBehind === null) {
+              await dispatcher.runOperation('publish-branch', {
+                values: [remote.name, branch.name],
+              })
+            } else {
+              await dispatcher.runOperation('push')
+            }
+          }
+          return true
         } catch (error) {
           const hookFailed =
             error &&
             typeof error === 'object' &&
             'hookFailure' in error &&
             error.hookFailure !== null
-          fail(error, hookFailed ? () => action(true) : () => action())
+          fail(error, async () => {
+            await action(hookFailed)
+          })
+          return false
         } finally {
           update({ loading: false })
         }
       }
-      await action()
+      return action()
     },
 
     async discardFiles(files, confirmed, permanently = false) {

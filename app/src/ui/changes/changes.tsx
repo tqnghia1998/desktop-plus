@@ -27,7 +27,6 @@ interface IChangesProps {
 
   /** Whether a commit is in progress */
   readonly isCommitting: boolean
-  readonly readOnly?: boolean
   readonly hideWhitespaceInDiff: boolean
 
   /** Called when the user requests to open a submodule. */
@@ -81,11 +80,7 @@ export class Changes extends DiffPresentationStateComponent<
    * progress or if the user has opted to hide whitespace changes.
    */
   private get lineSelectionDisabled() {
-    return (
-      this.props.readOnly ||
-      this.props.isCommitting ||
-      this.props.hideWhitespaceInDiff
-    )
+    return this.props.isCommitting || this.props.hideWhitespaceInDiff
   }
 
   private onDiffLineIncludeChanged = (selection: DiffSelection) => {
@@ -162,7 +157,7 @@ export class Changes extends DiffPresentationStateComponent<
           imageDiffType={this.props.imageDiffType}
           file={this.props.file}
           externalFileContents={this.props.externalFileContents}
-          readOnly={this.props.readOnly ?? false}
+          readOnly={false}
           onIncludeChanged={this.onDiffLineIncludeChanged}
           onDiscardChanges={this.onDiscardChanges}
           diff={this.props.diff}
@@ -179,9 +174,7 @@ export class Changes extends DiffPresentationStateComponent<
           askForConfirmationOnDiscardChanges={
             this.props.askForConfirmationOnDiscardChanges
           }
-          onOpenSubmodule={
-            this.props.readOnly ? undefined : this.props.onOpenSubmodule
-          }
+          onOpenSubmodule={this.props.onOpenSubmodule}
           onChangeImageDiffType={this.props.onChangeImageDiffType}
           onHideWhitespaceInDiffChanged={this.onHideWhitespaceInDiffChanged}
         />

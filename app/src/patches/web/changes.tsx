@@ -1,4 +1,8 @@
 import * as React from 'react'
+import type { IMenu } from '../../models/app-menu'
+import type { MenuIDs } from '../../models/menu-ids'
+import type { Author } from '../../models/author'
+import type { IRemote } from '../../models/remote'
 import { DialogStackContext } from '../../ui/dialog/dialog'
 import { Changes, ChangesSidebar } from '../../ui/changes'
 import { NoChanges } from '../../ui/changes/no-changes'
@@ -52,12 +56,12 @@ import {
   getDesktopCommit,
   getDesktopSubmoduleDiff,
   getDesktopDiff,
-  webSuggestedActionsMenu,
   getDesktopBranch,
   getDesktopFileStatus,
 } from './models'
 import {
   useWebDiffPresentationPreferences,
+  useWebIntegrationSelection,
   repositoryViewStorageKey,
   webChangesScrollStorageKey,
   webConfirmDiscardChangesStorageKey,
@@ -71,7 +75,7 @@ export function DesktopChangesView(props: {
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
   readonly mode: 'sidebar' | 'content'
-  readonly readOnly?: boolean
+  readonly onOpenPreferences?: () => void
   readonly availableWidth: number
   readonly onStashActionChanged: (action: WebStashAction | null) => void
   readonly showCommitLengthWarning: boolean
@@ -84,6 +88,10 @@ export function DesktopChangesView(props: {
     props.state.operationTask?.operation === 'commit' &&
     props.state.operationTask.status === 'running'
   const preferences = useWebDiffPresentationPreferences()
+  const [pushAfterCommit, setPushAfterCommit] = React.useState(false)
+  const [showCoAuthors, setShowCoAuthors] = React.useState(false)
+  const [coAuthors, setCoAuthors] = React.useState<ReadonlyArray<Author>>([])
+
   const desktopFiles = React.useMemo(
     () =>
       (props.state.status?.workingDirectory.files || []).map(file =>
@@ -189,11 +197,11 @@ export function DesktopChangesView(props: {
     workingDirectory,
     commitMessage,
     commitMode: 'manual',
-    pushAfterCommit: false,
+    pushAfterCommit,
     assistedCommit: { kind: 'idle' },
     assistedCommitAvailable: false,
-    showCoAuthoredBy: false,
-    coAuthors: [],
+    showCoAuthoredBy: showCoAuthors,
+    coAuthors,
     conflictState: null,
     stashEntries,
     selection,
@@ -271,7 +279,7 @@ export function DesktopChangesView(props: {
           _repository: Repository,
           context: ICommitContext
         ) => {
-          await props.dispatcher.commit(
+          const committed = await props.dispatcher.commit(
             [context.summary, context.description]
               .filter((part): part is string => Boolean(part))
               .join('\n\n'),
@@ -281,9 +289,11 @@ export function DesktopChangesView(props: {
               noVerify: props.state.commitOptions.noVerify,
               signOff: props.state.commitOptions.signOff,
               trailers: context.trailers || [],
+              pushAfterCommit,
             }
           )
-          return true
+          if (committed) setCoAuthors([])
+          return committed
         },
         copyPathToClipboard: (path: string) => props.dispatcher.copyText(path),
         copyPathsToClipboard: (paths: ReadonlyArray<string>) =>
@@ -340,7 +350,20 @@ export function DesktopChangesView(props: {
         setChangesListFilterText: (_repository: Repository, text: string) =>
           props.dispatcher.setChangesFilterText(text),
         setFileTreeView: preferences.onFileTreeViewChanged,
-        setCoAuthors: () => undefined,
+        setCoAuthors: (
+          _repository: Repository,
+          authors: ReadonlyArray<Author>
+        ) => setCoAuthors(authors),
+        setPushAfterCommit: (_repository: Repository, enabled: boolean) =>
+          setPushAfterCommit(enabled),
+        updateCommitEmail: (_repository: Repository, email: string) =>
+          props.state.gitIdentity?.name
+            ? props.dispatcher.configureGitIdentity(
+                'local',
+                props.state.gitIdentity.name,
+                email
+              )
+            : Promise.resolve(),
         setCommitMessage: (_repository: Repository, message: ICommitMessage) =>
           props.dispatcher.setCommitDraft(
             [message.summary, message.description]
@@ -368,7 +391,8 @@ export function DesktopChangesView(props: {
             'isIncludedInCommit',
             enabled
           ),
-        setShowCoAuthoredBy: () => undefined,
+        setShowCoAuthoredBy: (_repository: Repository, shown: boolean) =>
+          setShowCoAuthors(shown),
         showCreateForkDialog: () => undefined,
         showFoldout: () => undefined,
         showPopup: (popup: {
@@ -378,7 +402,9 @@ export function DesktopChangesView(props: {
           readonly onCommitAnyway?: () => void
           readonly stash?: { readonly stashSha: string }
         }) => {
-          if (popup.type === PopupType.ConfirmDiscardChanges) {
+          if (popup.type === PopupType.Preferences) {
+            props.onOpenPreferences?.()
+          } else if (popup.type === PopupType.ConfirmDiscardChanges) {
             const paths = new Set((popup.files || []).map(file => file.path))
             setDiscardRequest({
               files: sourceFiles.filter(file => paths.has(file.path)),
@@ -420,6 +446,7 @@ export function DesktopChangesView(props: {
         undoCommit: () => props.dispatcher.runOperation('undo'),
       } as unknown as Dispatcher),
     [
+      pushAfterCommit,
       props.dispatcher,
       props.onStashActionChanged,
       props.state.commitOptions,
@@ -433,7 +460,6 @@ export function DesktopChangesView(props: {
     return (
       <>
         <ChangesSidebar
-          readOnly={props.readOnly}
           accounts={[]}
           fileTreeView={preferences.fileTreeView}
           showViewModeSwitches={true}
@@ -502,8 +528,9 @@ export function DesktopChangesView(props: {
           shouldShowGenerateCommitMessageCallOut={false}
           showChangesFilter={props.showChangesFilter}
           fileListRowHeight={32}
-          supportsPushAfterCommit={false}
+          supportsPushAfterCommit={true}
           showCommitAuthorInfo={props.showCommitAuthorInfo}
+          allowManualCoAuthors={true}
           showCommitLengthWarning={props.showCommitLengthWarning}
           signOffCommits={props.state.commitOptions.signOff}
           skipCommitHooks={props.state.commitOptions.noVerify}
@@ -571,13 +598,13 @@ export function DesktopChangesView(props: {
     <DesktopDiffView
       dispatcher={props.dispatcher}
       state={props.state}
-      readOnly={props.readOnly}
+      onOpenPreferences={props.onOpenPreferences}
     />
   )
 }
 
 function DesktopDiffView(props: {
-  readonly readOnly?: boolean
+  readonly onOpenPreferences?: () => void
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
 }) {
@@ -585,6 +612,7 @@ function DesktopDiffView(props: {
     props.state.operationTask?.operation === 'commit' &&
     props.state.operationTask.status === 'running'
   const preferences = useWebDiffPresentationPreferences()
+  const editorSelection = useWebIntegrationSelection('editor')
   const [pendingDiscard, setPendingDiscard] = React.useState<{
     readonly file: WorkingDirectoryFileChange
     readonly diff: ITextDiff
@@ -640,33 +668,132 @@ function DesktopDiffView(props: {
   if (!props.state.selectedRepositoryPath) return null
 
   if (!file) {
+    const repositoryPath = props.state.selectedRepositoryPath
+    const repository = props.state.repositories.find(
+      candidate => candidate.path === repositoryPath
+    )
+    const remoteWebURL = repository?.remoteWebURL
+    const branch = getDesktopBranch(props.state.branches?.branch)
+    const remote =
+      props.state.branches?.remotes?.find(
+        candidate => candidate.name === 'origin'
+      ) || props.state.branches?.remotes?.[0]
+    const menuLabels: Readonly<Record<string, [string, string | null]>> = {
+      'open-external-editor': [
+        editorSelection.name
+          ? `Open in ${editorSelection.name}`
+          : 'Open in Visual Studio Code',
+        'CommandOrControl+Shift+A',
+      ],
+      'open-working-directory': [
+        __DARWIN__ ? 'Show in Finder' : 'Show in File Manager',
+        'CommandOrControl+Shift+F',
+      ],
+      'view-repository-on-github': [
+        remoteWebURL?.startsWith('https://github.com/')
+          ? 'View on GitHub'
+          : 'View repository',
+        'CommandOrControl+Shift+G',
+      ],
+      'toggle-stashed-changes': ['View stashed changes', null],
+      push: ['Push origin', null],
+      pull: ['Pull origin', null],
+      preferences: ['Settings', 'CommandOrControl+,'],
+    }
+    const items: IMenu['items'] = Object.entries(menuLabels).map(
+      ([id, [label, accelerator]]) => ({
+        id,
+        label,
+        accelerator,
+        type: 'menuItem',
+        visible: true,
+        enabled: true,
+        accessKey: null,
+      })
+    )
+    const appMenu: IMenu = {
+      type: 'menu',
+      items: [
+        {
+          type: 'submenuItem',
+          id: 'repository',
+          label: 'Repository',
+          enabled: true,
+          visible: true,
+          accessKey: null,
+          menu: { type: 'menu', items },
+        },
+      ],
+    }
+    const onMenuAction = (id: MenuIDs) => {
+      switch (id) {
+        case 'open-external-editor':
+          void props.dispatcher.openIntegration(
+            'editor',
+            repositoryPath,
+            editorSelection
+          )
+          break
+        case 'open-working-directory':
+          void props.dispatcher.openPath(repositoryPath, true)
+          break
+        case 'view-repository-on-github':
+          if (remoteWebURL && /^https?:\/\//.test(remoteWebURL))
+            props.dispatcher.openExternal(remoteWebURL)
+          break
+        case 'toggle-stashed-changes': {
+          const stash = props.state.branches?.stashes?.[0]
+          if (stash) void props.dispatcher.inspectStash(stash)
+          break
+        }
+        case 'push':
+        case 'pull':
+          if (remote) void props.dispatcher.runOperation(id)
+          else props.onOpenPreferences?.()
+      }
+    }
     return (
       <NoChanges
-        readOnly={props.readOnly}
-        appMenu={webSuggestedActionsMenu}
+        appMenu={appMenu}
+        onMenuAction={onMenuAction}
         dispatcher={
-          { incrementMetric: () => undefined } as unknown as Dispatcher
+          {
+            incrementMetric: () => undefined,
+            showPopup: props.onOpenPreferences,
+          } as unknown as Dispatcher
         }
-        isExternalEditorAvailable={false}
-        repository={getDesktopRepository(props.state.selectedRepositoryPath)}
+        isExternalEditorAvailable
+        repository={getDesktopRepository(repositoryPath)}
         repositoryState={
           {
             aheadBehind: props.state.branches?.aheadBehind || null,
             branchesState: {
               currentPullRequest: null,
               defaultBranch: null,
-              tip: getDesktopBranch(props.state.branches?.branch)
-                ? {
-                    kind: TipState.Valid,
-                    branch: getDesktopBranch(props.state.branches?.branch)!,
-                  }
-                : {
-                    kind: TipState.Detached,
-                    currentSha: '',
-                  },
+              tip: branch
+                ? { kind: TipState.Valid, branch }
+                : { kind: TipState.Detached, currentSha: '' },
             },
-            changesState: { stashEntries: [] },
-            remote: null,
+            changesState: {
+              stashEntries: (props.state.branches?.stashes || []).map(
+                stash => ({
+                  name: stash.name,
+                  branchName: stash.branchName,
+                  customName: stash.customName,
+                  stashSha: stash.stashSha,
+                  createdAt: new Date(stash.createdAt),
+                  files: { kind: StashedChangesLoadStates.NotLoaded },
+                  tree: stash.stashSha,
+                  parents: [],
+                })
+              ),
+            },
+            remote: remoteWebURL
+              ? ({
+                  name: remote?.name || 'origin',
+                  url: remoteWebURL,
+                } as IRemote)
+              : null,
             tagsToPush: null,
           } as unknown as IRepositoryState
         }
@@ -677,7 +804,6 @@ function DesktopDiffView(props: {
   return (
     <>
       <Changes
-        readOnly={props.readOnly}
         askForConfirmationOnDiscardChanges={true}
         diff={diff}
         externalFileContents={externalFileContents}
@@ -731,7 +857,7 @@ function DesktopDiffView(props: {
           void props.dispatcher.selectRepository(fullPath)
         }
         repository={getDesktopRepository(props.state.selectedRepositoryPath)}
-        showDiffCheckMarks={!props.readOnly && preferences.showDiffCheckMarks}
+        showDiffCheckMarks={preferences.showDiffCheckMarks}
         showDiffMinimap={preferences.showDiffMinimap}
         showSideBySideDiff={preferences.showSideBySideDiff}
         wrapDiffLines={preferences.wrapDiffLines}

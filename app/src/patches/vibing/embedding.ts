@@ -57,10 +57,12 @@ export function useHostRefresh(
 
 export function useRepositoryQuery(
   dispatcher: WebDispatcher,
-  selectedRepositoryPath: string | null
+  selectedRepositoryPath: string | null,
+  enabled = true
 ) {
   const openedRepositoryQuery = React.useRef<string | null>(null)
   React.useEffect(() => {
+    if (!enabled) return
     const requestedPath = new URLSearchParams(window.location.search).get(
       'repository'
     )
@@ -72,5 +74,5 @@ export function useRepositoryQuery(
       openedRepositoryQuery.current = requestedPath
       void dispatcher.addRepositoryWithWorktrees(requestedPath)
     }
-  }, [dispatcher, selectedRepositoryPath])
+  }, [dispatcher, enabled, selectedRepositoryPath])
 }

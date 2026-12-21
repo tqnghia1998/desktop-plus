@@ -1,4 +1,5 @@
 const { applyEmbedding } = require('./patches/vibing/embedding')
+const { workspaceBody } = require('./patches/vibing/workspace')
 
 function securityHeaders(headers = {}) {
   return applyEmbedding({
@@ -44,6 +45,8 @@ function parseLoopbackHost(hostHeader) {
 }
 
 function parseJsonBody(req, limit = 10 * 1024 * 1024) {
+  if (req[workspaceBody] !== undefined)
+    return Promise.resolve(req[workspaceBody])
   return new Promise((resolve, reject) => {
     let raw = ''
     let length = 0

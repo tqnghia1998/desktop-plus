@@ -153,6 +153,7 @@ export function DesktopRepositoryView(props: {
   readonly showCommitAuthorInfo: boolean
   readonly showCompareTab: boolean
   readonly editorIntegration: WebIntegrationSelection
+  readonly onOpenPreferences?: () => void
 }) {
   const [stashAction, setStashAction] = React.useState<WebStashAction | null>(
     null
@@ -314,6 +315,7 @@ export function DesktopRepositoryView(props: {
           availableWidth={props.sidebarWidth - 1}
           dispatcher={props.dispatcher}
           mode="sidebar"
+          onOpenPreferences={props.onOpenPreferences}
           onStashActionChanged={requestStashAction}
           state={props.state}
           showCommitLengthWarning={props.showCommitLengthWarning}
@@ -358,6 +360,7 @@ export function DesktopRepositoryView(props: {
       availableWidth={props.sidebarWidth - 1}
       dispatcher={props.dispatcher}
       mode="content"
+      onOpenPreferences={props.onOpenPreferences}
       onStashActionChanged={requestStashAction}
       state={props.state}
       showCommitLengthWarning={props.showCommitLengthWarning}

@@ -48,7 +48,6 @@ export interface ICommitListItemRenderProps {
 }
 
 interface ICommitListProps {
-  readonly readOnly?: boolean
   /** The Repository associated with this commit (if found) */
   readonly repository: Repository | null
 
@@ -385,7 +384,6 @@ export class CommitList extends React.Component<
         commit={commit}
         emoji={this.props.emoji}
         isDraggable={
-          !this.props.readOnly &&
           this.props.isMultiCommitOperationInProgress === false &&
           this.props.isAssistedCommitRepositoryLocked !== true &&
           !this.inKeyboardReorderMode
@@ -726,18 +724,14 @@ export class CommitList extends React.Component<
           onDropDataInsertion={this.onDropDataInsertion}
           onSelectionChanged={this.onSelectionChanged}
           onSelectedRowChanged={this.onSelectedRowChanged}
-          onRowDoubleClick={
-            this.props.readOnly ? undefined : this.onRowDoubleClick
-          }
+          onRowDoubleClick={this.onRowDoubleClick}
           onKeyboardInsertionIndexPathChanged={
             this.onKeyboardInsertionIndexPathChanged
           }
           onCancelKeyboardInsertion={this.props.onCancelKeyboardReorder}
           onConfirmKeyboardInsertion={this.onConfirmKeyboardReorder}
-          onRowContextMenu={
-            this.props.readOnly ? undefined : this.onRowContextMenu
-          }
-          selectionMode={this.props.readOnly ? 'single' : 'multi'}
+          onRowContextMenu={this.onRowContextMenu}
+          selectionMode="multi"
           onScroll={this.onScroll}
           onRowsRendered={this.props.onRowsRendered}
           keyboardInsertionData={this.props.keyboardReorderData}

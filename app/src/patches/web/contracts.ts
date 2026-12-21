@@ -422,6 +422,7 @@ export interface WebOperationOptions {
   readonly signOff?: boolean
   readonly noVerify?: boolean
   readonly allowEmpty?: boolean
+  readonly pushAfterCommit?: boolean
   readonly includeUntracked?: boolean
   readonly keepIndex?: boolean
   readonly mode?: 'mixed' | 'hard'
@@ -705,7 +706,7 @@ export interface WebDispatcher {
   commit(
     message: string,
     options?: Omit<WebOperationOptions, 'message'>
-  ): Promise<void>
+  ): Promise<boolean>
   discardFiles(
     files: ReadonlyArray<string>,
     confirmed: boolean,

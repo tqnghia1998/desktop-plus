@@ -125,7 +125,6 @@ const StashIcon: OcticonSymbolVariant = {
 const GitIgnoreFileName = '.gitignore'
 
 interface IFilterChangesListProps {
-  readonly readOnly?: boolean
   readonly commitIdentityMode?: CommitIdentityMode
   readonly repository: Repository
   readonly repositoryAccount: Account | null
@@ -271,6 +270,7 @@ interface IFilterChangesListProps {
   readonly showCommitLengthWarning: boolean
 
   readonly showCommitAuthorInfo: boolean
+  readonly allowManualCoAuthors?: boolean
 
   readonly accounts: ReadonlyArray<Account>
 
@@ -615,7 +615,6 @@ export class FilterChangesList extends React.Component<
 
   private get isSelectionDisabled(): boolean {
     return (
-      this.props.readOnly === true ||
       this.props.isCommitting ||
       this.props.repositoryMutationBlocked === true ||
       (this.props.assistedCommitState !== undefined &&
@@ -1378,6 +1377,7 @@ export class FilterChangesList extends React.Component<
 
     return (
       <CommitMessage
+        allowManualCoAuthors={this.props.allowManualCoAuthors}
         commitIdentityMode={this.props.commitIdentityMode}
         onCreateCommit={this.props.onCreateCommit}
         branch={this.props.branch}
@@ -1923,7 +1923,6 @@ export class FilterChangesList extends React.Component<
       <div className="filter-box-container">
         <span>
           <ChangesListFilterOptions
-            readOnly={this.props.readOnly}
             fileListFilter={this.props.fileListFilter}
             filteredItems={this.state.filteredItems}
             onFilterToIncludedInCommit={this.onFilterToIncludedInCommit}
@@ -1986,13 +1985,11 @@ export class FilterChangesList extends React.Component<
             filterTextBox={this.filterTextBox}
             onFilterListResultsChanged={this.onFilterListResultsChanged}
             selectedItems={this.state.selectedItems}
-            selectionMode={this.props.readOnly ? 'single' : 'multi'}
+            selectionMode="multi"
             renderItem={this.renderChangedFile}
             renderGroupHeader={this.renderFolder}
             onItemClick={this.onChangedFileClick}
-            onItemDoubleClick={
-              this.props.readOnly ? undefined : this.onChangedFileDoubleClick
-            }
+            onItemDoubleClick={this.onChangedFileDoubleClick}
             onItemKeyboardFocus={this.onChangedFileFocus}
             onItemBlur={this.onChangedFileBlur}
             onScroll={this.onScroll}
@@ -2032,8 +2029,8 @@ export class FilterChangesList extends React.Component<
           />
         </div>
         {this.renderStashedChanges()}
-        {!this.props.readOnly && this.renderHiddenChangesWarning()}
-        {!this.props.readOnly && this.renderCommitMessageForm()}
+        {this.renderHiddenChangesWarning()}
+        {this.renderCommitMessageForm()}
       </>
     )
   }

@@ -7,10 +7,8 @@ const { once } = require('node:events')
 const { test } = require('node:test')
 const { createServer } = require('./server')
 
-test('Vibing serves status, history and diffs only for the bound worktree', async t => {
-  const worktree = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'vibing-changes-test-')
-  )
+test('Vibing serves native Changes, Compare and History operations for the bound worktree', async t => {
+  const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'vibing-git-test-'))
   t.after(() => fs.rmSync(worktree, { recursive: true, force: true }))
   const git = (...args) => execFileSync('git', args, { cwd: worktree })
   git('init', '-q', '-b', 'main')
@@ -32,52 +30,84 @@ test('Vibing serves status, history and diffs only for the bound worktree', asyn
   fs.appendFileSync(path.join(worktree, 'renamed.txt'), 'new line\n')
   fs.writeFileSync(path.join(worktree, 'draft.txt'), 'new file\n')
 
+  const opened = []
+  const launched = []
   const server = createServer({
     changesRepository: worktree,
     changesEntry: 'test-view',
     sessionToken: 'test-session',
+    openPath: async (...args) => opened.push(args),
+    launchIntegration: async target => launched.push(target),
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => new Promise(resolve => server.close(resolve)))
+  t.after(
+    () =>
+      new Promise(resolve => {
+        server.close(resolve)
+        server.closeAllConnections()
+      })
+  )
   const base = `http://127.0.0.1:${server.address().port}`
   const headers = { 'x-desktop-plus-session': 'test-session' }
+  const request = async (url, init = {}) => {
+    try {
+      return await fetch(url, { ...init, signal: AbortSignal.timeout(5000) })
+    } catch (error) {
+      throw new Error(
+        `No response from ${init.method ?? 'GET'} ${new URL(url).pathname}`,
+        { cause: error }
+      )
+    }
+  }
+  const get = (pathname, params = {}) =>
+    request(base + pathname + '?' + new URLSearchParams(params), { headers })
+  const post = (pathname, body) =>
+    request(base + pathname, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
 
   assert.equal((await fetch(base + '/api/status')).status, 403)
-  const result = await fetch(base + '/api/status?path=/irrelevant', { headers })
-  assert.equal(result.status, 200)
-  const { workingDirectory } = await result.json()
-  assert.deepEqual(workingDirectory.files.map(file => file.path).sort(), [
-    'draft.txt',
-    'renamed.txt',
-  ])
+  assert.equal((await get('/api/status', { path: os.tmpdir() })).status, 403)
+  assert.equal(
+    (
+      await post('/api/git/operations', {
+        path: os.tmpdir(),
+        operation: 'commit',
+      })
+    ).status,
+    403
+  )
+  assert.equal(
+    (await post('/api/repository/delete', { path: worktree })).status,
+    404
+  )
+  const status = await (await get('/api/status', { path: worktree })).json()
+  assert.deepEqual(
+    status.workingDirectory.files.map(file => file.path).sort(),
+    ['draft.txt', 'renamed.txt']
+  )
+
   for (const [file, line] of [
     ['draft.txt', '+new file'],
     ['renamed.txt', '+new line'],
   ]) {
-    const diff = await fetch(base + '/api/diff?file=' + file, { headers })
+    const diff = await get('/api/diff', { file })
     assert.equal(diff.status, 200)
     assert.ok((await diff.json()).patch.includes(line))
   }
-  assert.equal(
-    (await fetch(base + '/api/diff?file=old.txt', { headers })).status,
-    404
-  )
-  const get = async (pathname, params = {}) =>
-    fetch(base + pathname + '?' + new URLSearchParams(params), { headers })
-  assert.equal((await get('/api/commit', { sha: firstCommit })).status, 404)
-  const branches = await (
-    await get('/api/branches/current', { remoteTags: '1' })
-  ).json()
+
+  const branches = await (await get('/api/branches/current')).json()
   assert.equal(branches.branch.name, 'main')
-  const history = await (
-    await get('/api/history', { ref: 'missing', path: '/irrelevant' })
-  ).json()
+  const history = await (await get('/api/history')).json()
   assert.equal(history.commits[0].sha, mergeCommit)
-  assert.deepEqual(
-    new Set(history.commits.map(commit => commit.sha)),
-    new Set([mergeCommit, topicCommit, firstCommit])
-  )
+  const comparison = await (
+    await get('/api/compare', { branch: 'topic', mode: 'Ahead' })
+  ).json()
+  assert.equal(comparison.ahead, 1)
+  assert.equal(comparison.commits[0].sha, mergeCommit)
 
   for (const [sha, file, line] of [
     [firstCommit, 'old.txt', '+hello'],
@@ -98,14 +128,47 @@ test('Vibing serves status, history and diffs only for the bound worktree', asyn
     (await get('/api/diff', { sha: firstCommit, file: 'draft.txt' })).status,
     404
   )
-  assert.equal((await get('/api/compare', { branch: 'topic' })).status, 404)
+
   assert.equal(
-    (await fetch(base + '/api/git/operation', { method: 'POST', headers }))
-      .status,
-    404
+    (await post('/api/os/open', { path: worktree, reveal: true })).status,
+    200
+  )
+  assert.equal((await post('/api/os/open', { path: os.tmpdir() })).status, 403)
+  assert.equal(
+    (
+      await post('/api/integrations/launch', {
+        kind: 'editor',
+        target: worktree,
+      })
+    ).status,
+    200
+  )
+  assert.deepEqual(opened, [[fs.realpathSync(worktree), true]])
+  assert.equal(launched[0].target, fs.realpathSync(worktree))
+
+  const started = await post('/api/git/operations', {
+    path: worktree,
+    operation: 'commit',
+    files: ['draft.txt'],
+    message: 'Save one changed file',
+    trailers: [
+      { token: 'Co-Authored-By', value: 'Pair Author <pair@example.test>' },
+    ],
+  })
+  assert.equal(started.status, 202)
+  let task = await started.json()
+  for (let attempt = 0; task.status === 'running' && attempt < 50; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 50))
+    task = await (await get('/api/git/operations/' + task.id)).json()
+  }
+  assert.equal(task.status, 'completed', task.error || task.phase)
+  assert.equal(git('show', 'HEAD:draft.txt').toString(), 'new file\n')
+  assert.match(
+    git('log', '-1', '--format=%B').toString(),
+    /Co-Authored-By: Pair Author <pair@example\.test>/
   )
   assert.equal(
     git('status', '--porcelain').toString(),
-    'RM old.txt -> renamed.txt\n?? draft.txt\n'
+    'RM old.txt -> renamed.txt\n'
   )
 })

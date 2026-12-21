@@ -47,7 +47,6 @@ import {
 } from './operation-dialogs'
 
 function DesktopCommitGraphSidebar(props: {
-  readonly readOnly?: boolean
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
   readonly selectedSHAs: ReadonlyArray<string>
@@ -322,7 +321,6 @@ function DesktopCommitGraphSidebar(props: {
 
   return (
     <CommitGraphSidebar
-      readOnly={props.readOnly}
       accounts={[]}
       allBranches={branches}
       askForConfirmationOnCheckoutCommit={true}
@@ -373,7 +371,6 @@ function DesktopCommitGraphSidebar(props: {
 }
 
 function DesktopSelectedCommits(props: {
-  readonly readOnly?: boolean
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
   readonly selectedCommits: ReadonlyArray<Commit>
@@ -466,7 +463,6 @@ function DesktopSelectedCommits(props: {
 
   return (
     <SelectedCommits
-      readOnly={props.readOnly}
       fileTreeView={preferences.historyFileTreeView}
       showViewModeSwitches={true}
       accounts={[]}
@@ -518,7 +514,6 @@ function DesktopSelectedCommits(props: {
 }
 
 export function DesktopHistoryView(props: {
-  readonly readOnly?: boolean
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
   readonly mode: 'sidebar' | 'content'
@@ -559,7 +554,6 @@ export function DesktopHistoryView(props: {
     return (
       <>
         <DesktopCommitGraphSidebar
-          readOnly={props.readOnly}
           dispatcher={props.dispatcher}
           onAmendCommit={commit => {
             props.onSelectedSHAsChanged([commit.sha])
@@ -613,7 +607,6 @@ export function DesktopHistoryView(props: {
           }
           onSelectedSHAsChanged={selectedSHAs => {
             props.onSelectedSHAsChanged(selectedSHAs)
-            if (props.readOnly) return
             if (selectedSHAs.length === 1)
               void props.dispatcher.inspectHistoryCommit(selectedSHAs[0])
             else props.dispatcher.clearHistoryInspection()
@@ -720,7 +713,6 @@ export function DesktopHistoryView(props: {
 
   return (
     <DesktopHistoryContentView
-      readOnly={props.readOnly}
       dispatcher={props.dispatcher}
       onSelectedSHAsChanged={props.onSelectedSHAsChanged}
       preferAbsoluteDates={props.preferAbsoluteDates}
@@ -732,7 +724,6 @@ export function DesktopHistoryView(props: {
 }
 
 function DesktopHistoryContentView(props: {
-  readonly readOnly?: boolean
   readonly state: WebApplicationState
   readonly dispatcher: WebDispatcher
   readonly selectedSHAs: ReadonlyArray<string>
@@ -755,7 +746,6 @@ function DesktopHistoryContentView(props: {
 
   return (
     <DesktopSelectedCommits
-      readOnly={props.readOnly}
       dispatcher={props.dispatcher}
       isContiguous={true}
       selectedCommits={selectedCommits}

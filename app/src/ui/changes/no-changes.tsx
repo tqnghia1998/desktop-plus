@@ -65,7 +65,7 @@ function formatParentMenuLabel(menuItem: IMenuItemInfo) {
 const PaperStackImage = encodePathAsUrl(__dirname, 'static/paper-stack.svg')
 
 interface INoChangesProps {
-  readonly readOnly?: boolean
+  readonly onMenuAction?: (id: MenuIDs) => void
   readonly dispatcher: Dispatcher
 
   /**
@@ -249,6 +249,18 @@ export class NoChanges extends React.Component<
     )
   }
 
+  private menuClick(
+    id: MenuIDs,
+    onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void
+  ) {
+    if (!this.props.onMenuAction) return onClick
+    return (event: React.MouseEvent<HTMLButtonElement>) => {
+      onClick?.(event)
+      event.preventDefault()
+      this.props.onMenuAction?.(id)
+    }
+  }
+
   private renderMenuBackedAction(
     itemId: MenuIDs,
     title: string,
@@ -272,7 +284,7 @@ export class NoChanges extends React.Component<
         buttonText={formatMenuItemLabel(menuItem.label)}
         icon={icon}
         disabled={!menuItem.enabled}
-        onClick={onClick}
+        onClick={this.menuClick(itemId, onClick)}
       />
     )
   }
@@ -489,7 +501,7 @@ export class NoChanges extends React.Component<
         icon={stash}
         type="primary"
         disabled={menuItem !== null && !menuItem.enabled}
-        onClick={this.onViewStashClicked}
+        onClick={this.menuClick(itemId, this.onViewStashClicked)}
       />
     )
   }
@@ -504,7 +516,7 @@ export class NoChanges extends React.Component<
 
     const entry = stashEntries[0]
     if (entry.files.kind !== StashedChangesLoadStates.Loaded) {
-      return null
+      return this.props.onMenuAction ? 'You have stashed changes.' : null
     }
     const numChanges = entry.files.files.length
     const changesPlural = numChanges === 1 ? 'change' : 'changes'
@@ -549,7 +561,7 @@ export class NoChanges extends React.Component<
         menuItemId={itemId}
         type="primary"
         disabled={!menuItem.enabled}
-        onClick={this.onPublishRepositoryClicked}
+        onClick={this.menuClick(itemId, this.onPublishRepositoryClicked)}
       />
     )
   }
@@ -602,7 +614,7 @@ export class NoChanges extends React.Component<
         extraIconClasses="mt"
         type="primary"
         disabled={!menuItem.enabled}
-        onClick={this.onPublishBranchClicked}
+        onClick={this.menuClick(itemId, this.onPublishBranchClicked)}
       />
     )
   }
@@ -651,6 +663,7 @@ export class NoChanges extends React.Component<
         key="pull-branch-action"
         title={title}
         menuItemId={itemId}
+        onClick={this.menuClick(itemId)}
         description={description}
         discoverabilityContent={discoverabilityContent}
         buttonText={buttonText}
@@ -744,6 +757,7 @@ export class NoChanges extends React.Component<
         key="push-branch-action"
         title={title}
         menuItemId={itemId}
+        onClick={this.menuClick(itemId)}
         description={description}
         discoverabilityContent={discoverabilityContent}
         buttonText={buttonText}
@@ -869,14 +883,13 @@ export class NoChanges extends React.Component<
             <div className="text">
               <h1>No local changes</h1>
               <p>
-                There are no uncommitted changes in this repository.
-                {!this.props.readOnly &&
-                  ' Here are some friendly suggestions for what to do next.'}
+                There are no uncommitted changes in this repository. Here are
+                some friendly suggestions for what to do next.
               </p>
             </div>
             <img src={PaperStackImage} className="blankslate-image" alt="" />
           </div>
-          {!this.props.readOnly && this.renderActions()}
+          {this.renderActions()}
         </div>
       </div>
     )

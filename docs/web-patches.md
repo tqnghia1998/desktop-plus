@@ -70,17 +70,19 @@ of shared visual components.
 
 ## Vibing Git tool
 
-Vibing launches the companion with `DESKTOP_PLUS_VIBING_WORKTREE` and a
-per-view `DESKTOP_PLUS_VIBING_ENTRY`. The tool renders the original Changes and
-History tabs below the repository toolbar boundary, with the active worktree
-fixed by Vibing. The companion exposes authenticated, local status, refs,
-history, commit details and per-file diffs. Each commit and file is resolved
-from the loaded history and the commit's own file list. Merge commit patches
-use the first parent. The standalone browser app keeps its repository and Git
-workflow surface. The host closes the child's stdin when its lifetime ends.
+Vibing launches the companion with `DESKTOP_PLUS_VIBING_WORKTREE` and a per-view
+`DESKTOP_PLUS_VIBING_ENTRY`. The web app renders the full repository content
+area below the toolbar, including Changes, History, Compare, commit and stash
+workflows, file shortcuts, and the corresponding dialogs. It uses the same
+repository layout, CSS, and diff components as standalone Desktop Plus.
+The companion checks repository and file paths against the active worktree.
+Commit diffs use the selected commit's own file list and the first parent for
+merge commits. The host closes the companion when the Git tool is released.
 
-Run `node --test web-server/test-vibing-changes.js` for the restricted companion
-contract. The production renderer and runtime manifest must share the fork pin.
+Run `node --test web-server/test-vibing-changes.js` to verify the scoped
+companion contract, including an actual selected-file commit with a co-author
+trailer and preservation of unrelated staged and unstaged edits. The packaged
+renderer and runtime manifest must use the same fork pin.
 
 ## Verification and bundle refresh
 

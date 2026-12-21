@@ -53,7 +53,6 @@ type CommitGraphBranchGroup =
   | 'tags'
 
 interface ICommitGraphSidebarProps {
-  readonly readOnly?: boolean
   readonly repository: Repository
   readonly isLocalRepository: boolean
   readonly compareState: ICompareState
@@ -771,7 +770,7 @@ export class CommitGraphSidebar extends React.Component<
         onToggle={this.commitGraph_onBranchToggled}
         onSelect={this.commitGraph_onBranchSelected}
         onCheckout={
-          this.props.readOnly || commitGraph_isTag(branch)
+          commitGraph_isTag(branch)
             ? undefined
             : this.commitGraph_onBranchCheckout
         }
@@ -816,7 +815,6 @@ export class CommitGraphSidebar extends React.Component<
     return (
       <CommitList
         ref={this.commitListRef}
-        readOnly={this.props.readOnly}
         dispatcher={this.props.dispatcher}
         repository={this.props.repository}
         isLocalRepository={this.props.isLocalRepository}
@@ -835,7 +833,7 @@ export class CommitGraphSidebar extends React.Component<
         canAmendCommits={true}
         headCommitSha={this.props.currentTipSha ?? undefined}
         emoji={this.props.emoji}
-        reorderingEnabled={!this.props.readOnly && !commitGraphIsTreeMode}
+        reorderingEnabled={!commitGraphIsTreeMode}
         onViewCommitOnGitHub={this.props.onViewCommitOnGitHub}
         onUndoCommit={this.onUndoCommit}
         onResetToCommit={this.onResetToCommit}
@@ -857,12 +855,10 @@ export class CommitGraphSidebar extends React.Component<
         onCompareListScrolled={this.props.onCompareListScrolled}
         compareListScrollTop={this.props.compareListScrollTop}
         tagsToPush={this.props.tagsToPush ?? []}
-        onRenderCommitDragElement={
-          this.props.readOnly ? undefined : this.onRenderCommitDragElement
-        }
+        onRenderCommitDragElement={this.onRenderCommitDragElement}
         onRemoveCommitDragElement={this.onRemoveCommitDragElement}
-        disableReordering={this.props.readOnly || commitGraphIsTreeMode}
-        disableSquashing={this.props.readOnly || commitGraphIsTreeMode}
+        disableReordering={commitGraphIsTreeMode}
+        disableSquashing={commitGraphIsTreeMode}
         isMultiCommitOperationInProgress={
           this.props.isMultiCommitOperationInProgress
         }

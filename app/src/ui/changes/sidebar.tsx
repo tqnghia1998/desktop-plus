@@ -51,7 +51,6 @@ import { CommitIdentityMode } from '../../lib/managed-commit-identity'
 const UndoCommitAnimationTimeout = 500
 
 interface IChangesSidebarProps {
-  readonly readOnly?: boolean
   readonly commitIdentityMode?: CommitIdentityMode
   readonly repository: Repository
   readonly changes: IChangesState
@@ -108,6 +107,7 @@ interface IChangesSidebarProps {
   readonly showCommitLengthWarning: boolean
 
   readonly showCommitAuthorInfo: boolean
+  readonly allowManualCoAuthors?: boolean
 
   /** Whether or not to show the changes filter */
   readonly showChangesFilter: boolean
@@ -503,7 +503,7 @@ export class ChangesSidebar extends React.Component<IChangesSidebarProps, {}> {
     return (
       <div className="panel" role="tabpanel" aria-labelledby="changes-tab">
         <FilterChangesList
-          readOnly={this.props.readOnly}
+          allowManualCoAuthors={this.props.allowManualCoAuthors}
           commitIdentityMode={this.props.commitIdentityMode}
           ref={this.changesListRef}
           dispatcher={this.props.dispatcher}

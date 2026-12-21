@@ -14,7 +14,6 @@ import { IDiff, DiffType } from '../../models/diff'
 import { Repository } from '../../models/repository'
 import { Branch, BranchType } from '../../models/branch'
 import { Popup, PopupType } from '../../models/popup'
-import type { IMenu } from '../../models/app-menu'
 import {
   WebApplicationState,
   WebFile,
@@ -39,28 +38,6 @@ export function formatCommitContextMessage(context: ICommitContext): string {
     trailer => `${trailer.token}: ${trailer.value}`
   )
   return trailers.length > 0 ? `${message}\n\n${trailers.join('\n')}` : message
-}
-
-export const webSuggestedActionsMenu: IMenu = {
-  type: 'menu',
-  items: [
-    'open-working-directory',
-    'open-external-editor',
-    'preferences',
-    'toggle-stashed-changes',
-    'push',
-    'pull',
-    'create-pull-request',
-    'preview-pull-request',
-  ].map(id => ({
-    type: 'menuItem' as const,
-    id,
-    label: id,
-    enabled: true,
-    visible: true,
-    accelerator: null,
-    accessKey: null,
-  })),
 }
 
 export type WebStashAction = {

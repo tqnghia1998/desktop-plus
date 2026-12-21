@@ -1,3 +1,4 @@
+import { GitAuthor } from '../../../models/git-author'
 import * as React from 'react'
 import classNames from 'classnames'
 import {
@@ -30,7 +31,7 @@ interface IAuthorInputProps {
    * The user autocomplete provider to use when searching for substring
    * matches while autocompleting.
    */
-  readonly autoCompleteProvider: UserAutocompletionProvider
+  readonly autoCompleteProvider: UserAutocompletionProvider | null
 
   /** Stable repository and host identity for asynchronous author lookups. */
   readonly authorLookupContext?: string
@@ -239,9 +240,15 @@ export class AuthorInput extends React.Component<
         {this.renderAuthors()}
         <AutocompletingInput<UserHit>
           elementId="author-input"
-          placeholder="@username"
-          alwaysAutocomplete={true}
-          autocompletionProviders={[this.props.autoCompleteProvider]}
+          placeholder={
+            this.props.autoCompleteProvider ? '@username' : 'Name <email>'
+          }
+          alwaysAutocomplete={this.props.autoCompleteProvider !== null}
+          autocompletionProviders={
+            this.props.autoCompleteProvider
+              ? [this.props.autoCompleteProvider]
+              : []
+          }
           autocompleteItemFilter={this.getAutocompleteItemFilter(
             this.props.authors
           )}
@@ -510,6 +517,7 @@ export class AuthorInput extends React.Component<
 
     const lookupID = ++this.lastAuthorLookupID
     const provider = this.props.autoCompleteProvider
+    if (provider === null) return
     this.authorLookups.set(author, lookupID)
     const knownAuthor = this.props.authors
       .filter(isKnownAuthor)
@@ -572,6 +580,29 @@ export class AuthorInput extends React.Component<
   }
 
   private onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (
+      this.props.autoCompleteProvider === null &&
+      event.key === 'Enter' &&
+      !this.props.readOnly
+    ) {
+      event.preventDefault()
+      const input = this.inputRef
+      const author = input && GitAuthor.parse(input.value.trim())
+      if (!author || !input) return
+      this.emitAuthorsUpdated([
+        ...this.authorsForUpdate,
+        {
+          kind: 'known',
+          username: null,
+          name: author.name,
+          email: author.email,
+        },
+      ])
+      input.value = ''
+      this.onCoAuthorsValueChanged('')
+      return
+    }
+
     if (this.inputRef === null) {
       return
     }
@@ -585,6 +616,7 @@ export class AuthorInput extends React.Component<
 
     // If Space is pressed at the end of the text, attempt to autocomplete
     if (
+      this.props.autoCompleteProvider !== null &&
       event.key === ' ' &&
       this.inputRef.selectionStart === this.inputRef.value.length
     ) {

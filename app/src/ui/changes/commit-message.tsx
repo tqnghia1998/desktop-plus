@@ -220,6 +220,7 @@ interface ICreateCommitOptions {
 }
 
 interface ICommitMessageProps {
+  readonly allowManualCoAuthors?: boolean
   readonly commitIdentityMode?: CommitIdentityMode
   readonly onCreateCommit: (context: ICommitContext) => Promise<boolean>
   readonly branch: string | null
@@ -1403,14 +1404,18 @@ export class CommitMessage extends React.Component<
   }
 
   private get isCoAuthorInputEnabled() {
-    return this.props.repository.gitHubRepository !== null
+    return (
+      this.props.allowManualCoAuthors === true ||
+      this.props.repository.gitHubRepository !== null
+    )
   }
 
   private get isCoAuthorInputVisible() {
     return (
       this.props.showCoAuthoredBy &&
       this.isCoAuthorInputEnabled &&
-      this.state.coAuthorAutocompletionProvider !== null
+      (this.props.allowManualCoAuthors === true ||
+        this.state.coAuthorAutocompletionProvider !== null)
     )
   }
 
@@ -1427,7 +1432,7 @@ export class CommitMessage extends React.Component<
 
     const autocompletionProvider = this.state.coAuthorAutocompletionProvider
 
-    if (!autocompletionProvider) {
+    if (!autocompletionProvider && !this.props.allowManualCoAuthors) {
       return null
     }
 
@@ -1465,7 +1470,7 @@ export class CommitMessage extends React.Component<
     return {
       label: this.toggleCoAuthorsText,
       action: this.onToggleCoAuthors,
-      enabled: this.props.repository.gitHubRepository !== null && !this.isBusy,
+      enabled: this.isCoAuthorInputEnabled && !this.isBusy,
     }
   }
 

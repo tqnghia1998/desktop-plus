@@ -25,6 +25,10 @@ const {
 const { getDesktopRepositories } = require('./desktop-data')
 const { applyEmbedding } = require('./src/patches/vibing/embedding')
 const {
+  workspaceBody,
+  scopeWorkspaceRequest,
+} = require('./src/patches/vibing/workspace')
+const {
   credentialLookupEnvironment,
 } = require('./src/patches/web/git-credentials')
 const {
@@ -138,6 +142,8 @@ function resolveServerPort(argv = process.argv.slice(2), env = process.env) {
 }
 
 function parseJsonBody(req) {
+  if (req[workspaceBody] !== undefined)
+    return Promise.resolve(req[workspaceBody])
   return new Promise((resolve, reject) => {
     const contentType = String(req.headers['content-type'] || '')
       .split(';', 1)[0]
@@ -8657,6 +8663,14 @@ async function serveStatic(
   return true
 }
 
+function requireWorkspaceSHA(sha) {
+  if (typeof sha !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha))
+    throw Object.assign(new Error('Select a commit from history'), {
+      statusCode: 400,
+    })
+  return sha
+}
+
 // Only serve working-tree patches from the workspace bound by the Vibing host.
 async function getVibingWorkingDiff(root, file) {
   const filePath = file.path
@@ -8748,10 +8762,6 @@ function createServer(options = {}) {
   const changesRepository = options.changesRepository
     ? fs.realpathSync(options.changesRepository)
     : null
-  let changedFiles = new Map()
-  const visibleCommits = new Set()
-  const inspectedCommits = new Map()
-  let latestStatusRequest = 0
   let server = null
   const services = {
     selectDirectory: options.selectDirectory || platform.selectDirectory,
@@ -8798,75 +8808,55 @@ function createServer(options = {}) {
         if (!isAuthorizedApiRequest(req, sessionToken))
           return sendJson(res, 403, { error: 'Invalid companion session' })
         if (changesRepository) {
-          if (
-            req.method === 'GET' &&
-            url.pathname === '/api/branches/current'
-          ) {
-            const branches = await getBranches(changesRepository)
-            return sendJson(res, 200, { ...branches, remotes: [] })
-          }
-          if (req.method === 'GET' && url.pathname === '/api/history') {
-            const historyURL = new URL(url)
-            historyURL.searchParams.delete('ref')
-            const limit = Number(historyURL.searchParams.get('limit') || 100)
-            const skip = Number(historyURL.searchParams.get('skip') || 0)
-            if (
-              !Number.isSafeInteger(limit) ||
-              !Number.isSafeInteger(skip) ||
-              limit < 1 ||
-              limit > 500 ||
-              skip < 0
-            )
-              return sendJson(res, 400, { error: 'Invalid history page' })
-            const history = await getHistory(changesRepository, historyURL)
-            for (const commit of history.commits) visibleCommits.add(commit.sha)
-            return sendJson(res, 200, history)
-          }
+          const repository = await scopeWorkspaceRequest(
+            changesRepository,
+            req,
+            url,
+            parseJsonBody
+          )
+          if (req.method === 'GET' && url.pathname === '/api/history')
+            url.searchParams.delete('ref')
           if (req.method === 'GET' && url.pathname === '/api/commit') {
-            const sha = url.searchParams.get('sha')
-            if (!visibleCommits.has(sha))
-              return sendJson(res, 404, {
-                error: 'Commit is no longer in the loaded history',
-              })
-            const details = await getCommitDetails(changesRepository, sha, true)
-            inspectedCommits.set(sha, details.files)
-            return sendJson(res, 200, details)
-          }
-          if (req.method === 'GET' && url.pathname === '/api/status') {
-            const request = ++latestStatusRequest
-            const status = await getStatus(changesRepository)
-            if (request === latestStatusRequest)
-              changedFiles = new Map(
-                status.workingDirectory.files.map(file => [file.path, file])
-              )
-            return sendJson(res, 200, status)
+            const sha = requireWorkspaceSHA(url.searchParams.get('sha'))
+            return sendJson(
+              res,
+              200,
+              await getCommitDetails(repository, sha, true)
+            )
           }
           if (req.method === 'GET' && url.pathname === '/api/diff') {
             const sha = url.searchParams.get('sha')
+            const filePath = url.searchParams.get('file')
             if (sha) {
-              const entry = inspectedCommits
-                .get(sha)
-                ?.find(file => file.path === url.searchParams.get('file'))
-              if (!entry)
+              const commit = await getCommitDetails(
+                repository,
+                requireWorkspaceSHA(sha),
+                true
+              )
+              const file = commit.files.find(entry => entry.path === filePath)
+              if (!file)
                 return sendJson(res, 404, {
                   error: 'File is outside the selected commit',
                 })
               const commitURL = new URL('/api/diff', url)
-              commitURL.searchParams.set('file', entry.path)
+              commitURL.searchParams.set('file', file.path)
               commitURL.searchParams.set('commitish', sha)
-              if (entry.oldPath)
-                commitURL.searchParams.set('oldPath', entry.oldPath)
+              if (file.oldPath)
+                commitURL.searchParams.set('oldPath', file.oldPath)
               commitURL.searchParams.set(
                 'parentCommitish',
-                entry.parentCommitish
+                file.parentCommitish
               )
               return sendJson(
                 res,
                 200,
-                await getDiff(changesRepository, commitURL, true)
+                await getDiff(repository, commitURL, true)
               )
             }
-            const file = changedFiles.get(url.searchParams.get('file'))
+            const status = await getStatus(repository)
+            const file = status.workingDirectory.files.find(
+              entry => entry.path === filePath
+            )
             if (!file)
               return sendJson(res, 404, {
                 error:
@@ -8875,12 +8865,9 @@ function createServer(options = {}) {
             return sendJson(
               res,
               200,
-              await getVibingWorkingDiff(changesRepository, file)
+              await getVibingWorkingDiff(repository, file)
             )
           }
-          return sendJson(res, 404, {
-            error: 'Unavailable in the Git viewer',
-          })
         }
         const handled = await routeApi(req, res, url, services)
         if (handled !== false) return
