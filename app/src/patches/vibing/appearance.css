@@ -26,8 +26,8 @@
   max-width: calc(100vw - 630px);
 }
 
-/* The toolbar already draws the divider above the repository view. */
-#desktop-app-toolbar + #repository {
+/* Vibing's workspace frame already draws the top border. */
+#desktop-app-contents > #repository {
   border-top: 0;
 }
 
