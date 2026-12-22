@@ -22,7 +22,7 @@ The primitive blocks are `body.theme-dark` and `body.theme-light`. Each hex appe
 | --- | --- | --- | --- |
 | canvas | `--vibing-surface` | `#1d2125` (line 79) | `#ffffff` (line 97) |
 | raised | `--vibing-raised` | `#24292e` (line 80) | `#f8f8fa` (line 98) |
-| hover | `--vibing-hover` | `#2f363d` (line 81) | `#f4f4f7` (line 99) |
+| hover | `--vibing-hover` | `#292f35` (line 81) | `#f4f4f7` (line 99) |
 | selected | `--vibing-selected` | `#444d56` (line 82) | `#ebebef` (line 100) |
 | faint text | `--vibing-text-faint` | `#959da5` (line 84) | `#6d6f71` (line 102) |
 | subdued text | `--vibing-text-subdued` | `#d1d5da` (line 85) | `#5c5e63` (line 103) |
@@ -48,7 +48,7 @@ policy gate (see `web-server/FORK-OVERLAY.md`).
 | --- | --- | --- |
 | canvas | `#1d2125` (line 196) | `#ffffff` (line 214) |
 | raised | `#24292e` (line 197) | `#f8f8fa` (line 215) |
-| hover | `#2f363d` (line 198) | `#f4f4f7` (line 216) |
+| hover | `#292f35` (line 198) | `#f4f4f7` (line 216) |
 | selected | `#444d56` (line 199) | `#ebebef` (line 217) |
 | faint text | `#959da5` (line 201) | `#6d6f71` (line 219) |
 | subdued text | `#d1d5da` (line 202) | `#5c5e63` (line 220) |
