@@ -99,14 +99,14 @@ body.theme-light {
   --vibing-hover: #f4f4f7;
   --vibing-selected: #ebebef;
   --vibing-border: #dddde2;
-  --vibing-text-faint: #6d6f71;
-  --vibing-text-subdued: #5c5e63;
-  --vibing-text: #202325;
-  --vibing-blue: #1571be;
-  --vibing-green: #0f811c;
-  --vibing-yellow: #926610;
-  --vibing-red: #d91e28;
-  --vibing-purple: #5c4dff;
+  --vibing-text-faint: #58595b;
+  --vibing-text-subdued: #414246;
+  --vibing-text: #1a1d1e;
+  --vibing-blue: #1260a2;
+  --vibing-green: #0d6d18;
+  --vibing-yellow: #7c570e;
+  --vibing-red: #b91a22;
+  --vibing-purple: #4e41d8;
 }
 
 /* Role bindings, shared by both themes: each Desktop Plus variable below refers

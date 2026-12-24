@@ -24,15 +24,15 @@ The primitive blocks are `body.theme-dark` and `body.theme-light`. Each hex appe
 | raised | `--vibing-raised` | `#24292e` (line 80) | `#f8f8fa` (line 98) |
 | hover | `--vibing-hover` | `#292f35` (line 81) | `#f4f4f7` (line 99) |
 | selected | `--vibing-selected` | `#444d56` (line 82) | `#ebebef` (line 100) |
-| faint text | `--vibing-text-faint` | `#959da5` (line 84) | `#6d6f71` (line 102) |
-| subdued text | `--vibing-text-subdued` | `#d1d5da` (line 85) | `#5c5e63` (line 103) |
-| default text | `--vibing-text` | `#f6f8fa` (line 86) | `#202325` (line 104) |
+| faint text | `--vibing-text-faint` | `#959da5` (line 84) | `#58595b` (line 102) |
+| subdued text | `--vibing-text-subdued` | `#d1d5da` (line 85) | `#414246` (line 103) |
+| default text | `--vibing-text` | `#f6f8fa` (line 86) | `#1a1d1e` (line 104) |
 | border | `--vibing-border` | `#2b3137` (line 83) | `#dddde2` (line 101) |
-| blue | `--vibing-blue` | `#79b8ff` (line 87) | `#1571be` (line 105) |
-| green | `--vibing-green` | `#28a745` (line 88) | `#0f811c` (line 106) |
-| yellow | `--vibing-yellow` | `#f9c513` (line 89) | `#926610` (line 107) |
-| red | `--vibing-red` | `#f97583` (line 90) | `#d91e28` (line 108) |
-| purple | `--vibing-purple` | `#b392f0` (line 91) | `#5c4dff` (line 109) |
+| blue | `--vibing-blue` | `#79b8ff` (line 87) | `#1260a2` (line 105) |
+| green | `--vibing-green` | `#28a745` (line 88) | `#0d6d18` (line 106) |
+| yellow | `--vibing-yellow` | `#f9c513` (line 89) | `#7c570e` (line 107) |
+| red | `--vibing-red` | `#f97583` (line 90) | `#b91a22` (line 108) |
+| purple | `--vibing-purple` | `#b392f0` (line 91) | `#4e41d8` (line 109) |
 
 ### `web-server/test-ui-ownership.js`: pinned copy of the stylesheet
 
@@ -50,15 +50,15 @@ policy gate (see `web-server/FORK-OVERLAY.md`).
 | raised | `#24292e` (line 197) | `#f8f8fa` (line 215) |
 | hover | `#292f35` (line 198) | `#f4f4f7` (line 216) |
 | selected | `#444d56` (line 199) | `#ebebef` (line 217) |
-| faint text | `#959da5` (line 201) | `#6d6f71` (line 219) |
-| subdued text | `#d1d5da` (line 202) | `#5c5e63` (line 220) |
-| default text | `#f6f8fa` (line 203) | `#202325` (line 221) |
+| faint text | `#959da5` (line 201) | `#58595b` (line 219) |
+| subdued text | `#d1d5da` (line 202) | `#414246` (line 220) |
+| default text | `#f6f8fa` (line 203) | `#1a1d1e` (line 221) |
 | border | `#2b3137` (line 200) | `#dddde2` (line 218) |
-| blue | `#79b8ff` (line 204) | `#1571be` (line 222) |
-| green | `#28a745` (line 205) | `#0f811c` (line 223) |
-| yellow | `#f9c513` (line 206) | `#926610` (line 224) |
-| red | `#f97583` (line 207) | `#d91e28` (line 225) |
-| purple | `#b392f0` (line 208) | `#5c4dff` (line 226) |
+| blue | `#79b8ff` (line 204) | `#1260a2` (line 222) |
+| green | `#28a745` (line 205) | `#0d6d18` (line 223) |
+| yellow | `#f9c513` (line 206) | `#7c570e` (line 224) |
+| red | `#f97583` (line 207) | `#b91a22` (line 225) |
+| purple | `#b392f0` (line 208) | `#4e41d8` (line 226) |
 
 The same file also lists the 13 primitive names (not values) in the alignment guard; it holds no hex.
 
