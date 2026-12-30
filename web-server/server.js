@@ -1185,18 +1185,20 @@ function createOperationTaskManager(services) {
       },
       attachProcess(child) {
         task.processes.add(child)
+        let scanTail = ''
         const append = chunk => {
-          task.output = `${task.output}${String(chunk)}`.slice(
-            -MAX_RESPONSE_BYTES
-          )
-          const matches = [...task.output.matchAll(/(?:^|\s)(\d{1,3})%/g)]
+          const text = String(chunk)
+          task.output = `${task.output}${text}`.slice(-MAX_RESPONSE_BYTES)
+          const scanWindow = `${scanTail}${text}`
+          scanTail = scanWindow.slice(-128)
+          const matches = [...scanWindow.matchAll(/(?:^|\s)(\d{1,3})%/g)]
           if (matches.length)
             task.progress = Math.min(
               Number(matches[matches.length - 1][1]),
               100
             )
           const rebaseProgress =
-            /(?:Rebasing|Applying)\s+\((\d+)\s*\/\s*(\d+)\)/i.exec(task.output)
+            /(?:Rebasing|Applying)\s+\((\d+)\s*\/\s*(\d+)\)/i.exec(scanWindow)
           if (rebaseProgress)
             task.setCommitProgress(
               Number(rebaseProgress[1]),
@@ -1211,11 +1213,14 @@ function createOperationTaskManager(services) {
       },
     }
     tasks.set(id, task)
+    let statusPolling = false
     const monitor = setInterval(() => {
       if (task.status !== 'running') {
         clearInterval(monitor)
         return
       }
+      if (statusPolling) return
+      statusPolling = true
       void operationContext.run(null, async () => {
         try {
           const status = await getStatus(repoPath)
@@ -1226,9 +1231,12 @@ function createOperationTaskManager(services) {
               operationState.totalCommitCount,
               operationState.currentCommit
             )
-        } catch {}
+        } catch {
+        } finally {
+          statusPolling = false
+        }
       })
-    }, 250)
+    }, 500)
     monitor.unref?.()
     Promise.resolve()
       .then(() =>
